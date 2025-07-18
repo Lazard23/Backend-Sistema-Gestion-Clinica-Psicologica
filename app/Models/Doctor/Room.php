@@ -34,4 +34,11 @@ class Room extends Model
     	date_default_timezone_set("America/Lima");
         $this->attributes["updated_at"]= Carbon::now();
     }
+
+    // App\Models\Doctor\Room.php
+
+    public function user()
+    {
+        return $this->belongsTo(\App\Models\User::class);
+    }
 }

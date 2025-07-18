@@ -60,6 +60,8 @@ Route::group([
     Route::resource("doctors",DoctorsController::class);
     //
     Route::get("doctors/rooms/view",[DoctorsController::class,"viewRooms"]);
+    Route::post("doctors/rooms/store",[DoctorsController::class,"storeRoom"]);
+
     //
     Route::get("patients/profile/{id}",[PatientController::class,"profile"]);
     Route::post("patients/{id}",[PatientController::class,"update"]);

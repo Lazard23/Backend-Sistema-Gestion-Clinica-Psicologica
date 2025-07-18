@@ -401,12 +401,33 @@ class DoctorsController extends Controller
 
     public function viewRooms()
     {
-        $this->authorize('viewRooms', Doctor::class);
+        $this->authorize('list_rooms', Doctor::class);
 
-        $rooms = Room::all(); // obtiene todas las salas
+        // Carga la relación con user
+        $rooms = Room::with('user:id,id,name,surname,email')->get();
 
         return response()->json([
             "rooms" => $rooms,
         ]);
+    }
+
+    public function storeRoom(Request $request)
+    {
+        $this->authorize('add_rooms', Doctor::class);
+
+        // Validación de datos
+        $validated = $request->validate([
+            'name' => 'required|string|max:255',
+            'link' => 'nullable|url',
+            'user_id' => 'required|exists:users,id', // Asegura que el usuario exista
+        ]);
+
+        // Inserción usando mass assignment
+        $room = Room::create($validated);
+
+        return response()->json([
+            'message' => 'Sala creada exitosamente.',
+            'room' => $room,
+        ], 201);
     }
 }
