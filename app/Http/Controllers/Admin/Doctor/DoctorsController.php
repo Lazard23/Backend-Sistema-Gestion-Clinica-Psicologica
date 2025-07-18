@@ -19,6 +19,8 @@ use App\Http\Resources\User\UserCollection;
 use App\Models\Doctor\DoctorScheduleJoinHour;
 use App\Http\Resources\Appointment\AppointmentCollection;
 
+use App\Models\Doctor\Room;
+
 class DoctorsController extends Controller
 {
     /**
@@ -55,10 +57,10 @@ class DoctorsController extends Controller
             $num_appointment = Appointment::where("doctor_id",$id)->count();
             $money_of_appointments = Appointment::where("doctor_id",$id)->sum("amount");
             $num_appointment_pendings = Appointment::where("doctor_id",$id)->where("status",1)->count();
-    
+
             $appointment_pendings = Appointment::where("doctor_id",$id)->where("status",1)->get();
             $appointments = Appointment::where("doctor_id",$id)->get();
-    
+
             $data_doctor = [
                 "num_appointment" => $num_appointment,
                 "money_of_appointments" => $money_of_appointments,
@@ -101,6 +103,7 @@ class DoctorsController extends Controller
     }
 
     public function config() {
+        //Roles
         $roles = Role::where("name","like","%DOCTOR%")->get();
 
         $specialities = Specialitie::where("state",1)->get();
@@ -176,7 +179,7 @@ class DoctorsController extends Controller
                     "user_id" => $user->id,
                     "day" => $schedule_hour["day_name"],
                 ]);
-    
+
                 foreach ($schedule_hour["children"] as $children) {
                     DoctorScheduleJoinHour::create([
                         "doctor_schedule_day_id" => $schedule_day->id,
@@ -200,7 +203,7 @@ class DoctorsController extends Controller
         $user = User::findOrFail($id);
 
         return response()->json([
-            "doctor" => UserResource::make($user), 
+            "doctor" => UserResource::make($user),
         ]);
     }
 
@@ -211,7 +214,7 @@ class DoctorsController extends Controller
     {
         $this->authorize('updateDoctor',Doctor::class);
         $schedule_hours = json_decode($request->schedule_hours,1);
-        
+
         $users_is_valid = User::where("id","<>",$id)->where("email",$request->email)->first();
 
         if($users_is_valid){
@@ -249,7 +252,7 @@ class DoctorsController extends Controller
         if($request->role_id != $user->roles()->first()->id){
             $role_old = Role::findOrFail($user->roles()->first()->id);
             $user->removeRole($role_old);
-    
+
             $role_new = Role::findOrFail($request->role_id);
             $user->assignRole($role_new);
         }
@@ -265,7 +268,7 @@ class DoctorsController extends Controller
         //             "user_id" => $user->id,
         //             "day" => $schedule_hour["day_name"],
         //         ]);
-    
+
         //         foreach ($schedule_hour["children"] as $children) {
         //             DoctorScheduleJoinHour::create([
         //                 "doctor_schedule_day_id" => $schedule_day->id,
@@ -362,7 +365,7 @@ class DoctorsController extends Controller
                         "user_id" => $user->id,
                         "day" => $schedule_hour["day_name"],
                     ]);
-        
+
                     foreach ($schedule_hour["children"] as $children) {
                         DoctorScheduleJoinHour::create([
                             "doctor_schedule_day_id" => $schedule_day->id,
@@ -393,6 +396,17 @@ class DoctorsController extends Controller
         }
         return response()->json([
             "message" => 200
+        ]);
+    }
+
+    public function viewRooms()
+    {
+        $this->authorize('viewRooms', Doctor::class);
+
+        $rooms = Room::all(); // obtiene todas las salas
+
+        return response()->json([
+            "rooms" => $rooms,
         ]);
     }
 }
