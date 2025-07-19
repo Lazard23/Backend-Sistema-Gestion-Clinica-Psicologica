@@ -63,6 +63,7 @@ Route::group([
     Route::post("doctors/rooms/store",[DoctorsController::class,"storeRoom"]);
     Route::put("doctors/rooms/{id}", [DoctorsController::class, "updateRoom"]);
     Route::get('doctors/rooms/{id}', [DoctorsController::class, 'viewRoomById']);
+    Route::delete('doctors/rooms/{id}', [DoctorsController::class, 'deleteRoom']);
 
     //
     Route::get("patients/profile/{id}",[PatientController::class,"profile"]);

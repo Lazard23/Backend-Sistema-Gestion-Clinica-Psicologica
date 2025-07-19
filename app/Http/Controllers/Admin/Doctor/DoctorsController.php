@@ -469,4 +469,24 @@ class DoctorsController extends Controller
             'message' => 200
         ]);
     }
+
+    public function deleteRoom(string $id)
+    {
+        $this->authorize('delete_room', Doctor::class);
+
+        $room = Room::find($id);
+
+        if (!$room) {
+            return response()->json([
+                "message" => 404,
+                "message_text" => "Sala no encontrada"
+            ], 404);
+        }
+
+        $room->delete();
+
+        return response()->json([
+            "message" => 200
+        ]);
+    }
 }
