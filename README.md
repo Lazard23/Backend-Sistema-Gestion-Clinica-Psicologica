@@ -48,19 +48,25 @@ cp .env.example .env
 # Edita .env con tu configuración preferida
 ```
 
-5. Ejecuta las migraciones para crear las tablas en la base de datos:
+5. Generar el JWT_SECRET automáticamente
+
+```bash
+php artisan jwt:secret
+```
+
+6. Ejecuta las migraciones para crear las tablas en la base de datos:
 
 ```bash
 php artisan migrate
 ```
 
-6. Levanta el servidor de desarrollo de Laravel:
+7. Levanta el servidor de desarrollo de Laravel:
 
 ```bash
 php artisan serve
 ```
 
-7. Por defecto, la API estará disponible en:
+8. Por defecto, la API estará disponible en:
 
 ```
 http://localhost:8000
