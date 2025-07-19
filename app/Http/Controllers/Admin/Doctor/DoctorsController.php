@@ -426,8 +426,7 @@ class DoctorsController extends Controller
         $room = Room::create($validated);
 
         return response()->json([
-            'message' => 'Sala creada exitosamente.',
-            'room' => $room,
-        ], 201);
+            "message" => 200,
+        ]);
     }
 }
