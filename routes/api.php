@@ -49,22 +49,24 @@ Route::group([
     Route::resource("roles",RolesController::class);
 
     Route::get("staffs/config",[StaffsController::class,"config"]);
-    Route::post("staffs/{id}",[StaffsController::class,"update"]);
+    Route::post("staffs/{id}",[StaffsController::class,""]);
     Route::resource("staffs",StaffsController::class);
     //
     Route::resource("specialities",SpecialityController::class);
     //
     Route::get("doctors/profile/{id}",[DoctorsController::class,"profile"]);
     Route::get("doctors/config",[DoctorsController::class,"config"]);
-    Route::post("doctors/{id}",[DoctorsController::class,"update"]);
+    Route::post("doctors/{id}",[DoctorsController::class,""]);
     Route::resource("doctors",DoctorsController::class);
     //
     Route::get("doctors/rooms/view",[DoctorsController::class,"viewRooms"]);
     Route::post("doctors/rooms/store",[DoctorsController::class,"storeRoom"]);
+    Route::put("doctors/rooms/{id}", [DoctorsController::class, "updateRoom"]);
+    Route::get('doctors/rooms/{id}', [DoctorsController::class, 'viewRoomById']);
 
     //
     Route::get("patients/profile/{id}",[PatientController::class,"profile"]);
-    Route::post("patients/{id}",[PatientController::class,"update"]);
+    Route::post("patients/{id}",[PatientController::class,""]);
     Route::resource("patients",PatientController::class);
     //
     Route::get("appointmet/config",[AppointmentController::class,"config"]);

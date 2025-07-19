@@ -411,6 +411,24 @@ class DoctorsController extends Controller
         ]);
     }
 
+    public function viewRoomById($id)
+    {
+        $this->authorize('list_rooms', Doctor::class);
+
+        $room = Room::with('user:id,id,name,surname,email')->find($id);
+
+        if (!$room) {
+            return response()->json([
+                "message" => 404,
+                "message_text" => "Sala no encontrada"
+            ], 404);
+        }
+
+        return response()->json([
+            "room" => $room
+        ]);
+    }
+
     public function storeRoom(Request $request)
     {
         $this->authorize('add_rooms', Doctor::class);
@@ -427,6 +445,28 @@ class DoctorsController extends Controller
 
         return response()->json([
             "message" => 200,
+        ]);
+    }
+
+    public function updateRoom(Request $request, string $id)
+    {
+        $this->authorize('edit_room', Doctor::class);
+
+        // Validar los datos
+        $validated = $request->validate([
+            'name' => 'required|string|max:255',
+            'link' => 'nullable|url',
+            'user_id' => 'required|exists:users,id',
+        ]);
+
+        // Buscar la sala
+        $room = Room::findOrFail($id);
+
+        // Actualizar con los datos validados
+        $room->update($validated);
+
+        return response()->json([
+            'message' => 200
         ]);
     }
 }
