@@ -23,15 +23,13 @@ class AppointmentResource extends JsonResource
                 "full_name" => $this->resource->doctor->name. ' '.$this->resource->doctor->surname
             ] : NULL,
             "patient_id" => $this->resource->patient_id,
-            "patient" =>  $this->resource->patient ? 
-                [
+                "patient" => $this->resource->patient ? [
+                    "id" => $this->resource->patient->id,
                     "name" => $this->resource->patient->name,
                     "surname" => $this->resource->patient->surname,
-                    "full_name" => $this->resource->patient->name. ' '.$this->resource->patient->surname,
+                    "full_name" => $this->resource->patient->name . ' ' . $this->resource->patient->surname,
                     "mobile" => $this->resource->patient->mobile,
-                    "n_document" => $this->resource->patient->n_document,
-                    "name_companion" => $this->resource->patient->person->name_companion,
-                    "surname_companion" => $this->resource->patient->person->surname_companion
+                    "email" => $this->resource->patient->email,
                 ] : NULL,
             "date_appointment" => $this->resource->date_appointment,
             "date_appointment_format" => Carbon::parse($this->resource->date_appointment)->format("Y-m-d"),
@@ -40,7 +38,7 @@ class AppointmentResource extends JsonResource
                 "id" => $this->resource->specialitie->id,
                 "name" => $this->resource->specialitie->name,
             ] : NULL,
-            
+
             "doctor_schedule_join_hour_id" => $this->resource->doctor_schedule_join_hour_id,
             "segment_hour" => $this->resource->doctor_schedule_join_hour ? [
                 "id" => $this->resource->doctor_schedule_join_hour->id,

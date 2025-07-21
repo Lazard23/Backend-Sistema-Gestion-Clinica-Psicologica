@@ -10,11 +10,17 @@ use Illuminate\Support\Facades\DB;
 use App\Http\Controllers\Controller;
 use App\Models\Patient\PatientPerson;
 use App\Models\Appointment\Appointment;
+use App\Models\Appointment\Faculty;
+use App\Models\Appointment\DegreeProgram;
+use App\Models\Patient\Subject;
+
 use App\Models\Doctor\DoctorScheduleDay;
 use App\Models\Appointment\AppointmentPay;
 use App\Models\Doctor\DoctorScheduleJoinHour;
 use App\Http\Resources\Appointment\AppointmentResource;
 use App\Http\Resources\Appointment\AppointmentCollection;
+
+use function PHPSTORM_META\map;
 
 class AppointmentController extends Controller
 {
@@ -112,7 +118,7 @@ class AppointmentController extends Controller
         $doctors = collect([]);
         // ITERAMOS ENTRE LOS DOCTORES QUE RESULTARON DE LA CONSULTA
         foreach ($doctor_query as $doctor_q) {
-            // REVISAMOS SU DISPONIBILIDAD PARA ARROJAR LOS SEGMENTOS DE LA 
+            // REVISAMOS SU DISPONIBILIDAD PARA ARROJAR LOS SEGMENTOS DE LA
             // HORA , INTERVALO DE 15 MINUTOS
             $segments = DoctorScheduleJoinHour::where("doctor_schedule_day_id",$doctor_q->id)
                                                 ->whereHas("doctor_schedule_hour",function($q) use($hour) {
@@ -134,10 +140,10 @@ class AppointmentController extends Controller
                     // ACA PODEMOS AVERIGUAR SI EL SEGMENTO YA SE ENCUENTRA OCUPADO POR OTRA CITA MEDICA
                     // where("doctor_schedule_join_hour_id",$segment->id)
                     // whereHas("doctor_schedule_join_hour",function($q) use($segment){
-                    //     $q->where("doctor_schedule_hour_id",$segment->doctor_schedule_hour->id);  
+                    //     $q->where("doctor_schedule_hour_id",$segment->doctor_schedule_hour->id);
                     //   })
                     $appointment = Appointment::whereHas("doctor_schedule_join_hour",function($q) use($segment){
-                                                    $q->where("doctor_schedule_hour_id",$segment->doctor_schedule_hour_id);  
+                                                    $q->where("doctor_schedule_hour_id",$segment->doctor_schedule_hour_id);
                                                 })
                                                 ->whereDate("date_appointment",Carbon::parse($date_appointment)->format("Y-m-d"))
                                                 ->first();
@@ -166,7 +172,7 @@ class AppointmentController extends Controller
     }
 
     public function calendar(Request $request) {
-        
+
         $specialitie_id = $request->specialitie_id;
         $search_doctor = $request->search_doctor;
         $search_patient = $request->search_patient;
@@ -196,7 +202,7 @@ class AppointmentController extends Controller
             return response()->json([
                 "message" => 403,
             ]);
-        }   
+        }
         return response()->json([
             "message" => 200,
             "name" => $patient->name,
@@ -225,8 +231,9 @@ class AppointmentController extends Controller
         // amount_add
         // method_payment
 
-        $patient = null;
+        //$patient = null;
 
+        /* Esto crea un paciente si no existe, pero no es necesario
         $patient = Patient::where("n_document",$request->n_document)->first();
 
         if(!$patient){
@@ -246,25 +253,31 @@ class AppointmentController extends Controller
                 "name_companion" => $request->name_companion,
                 "surname_companion" => $request->surname_companion,
             ]);
-        }
+        }*/
 
         $appointment =  Appointment::create([
             "doctor_id" => $request->doctor_id,
-            "patient_id" => $patient->id,
+            "patient_id" => $request->patient_id,
             "date_appointment" => Carbon::parse($request->date_appointment)->format("Y-m-d h:i:s"),
             "specialitie_id" => $request->specialitie_id,
             "doctor_schedule_join_hour_id" => $request->doctor_schedule_join_hour_id,
             "user_id" => auth("api")->user()->id,
-            "amount" => $request->amount,
-            "status_pay" => $request->amount != $request->amount_add ? 2 : 1,
+            //Datos a quitar vde tabla appoin
+            "amount" => 10,
+            "status_pay" => 1
         ]);
 
+        $subjects = $request->subjects;
 
-        AppointmentPay::create([
-            "appointment_id" => $appointment->id,
-            "amount" => $request->amount_add,
-            "method_payment" => $request->method_payment,
-        ]);
+        foreach ($subjects as $subjectName) {
+            Subject::create([
+                'name' => $subjectName,
+                'user_id' => auth()->id(), // o el paciente asignado
+                'degree_programs_id' => $request->degree_program_id,
+                'appointment_id' => $appointment->id,
+                'modality_id' => intval($request->modality),
+            ]);
+        }
 
         return response()->json([
             "message" => 200,
@@ -289,7 +302,7 @@ class AppointmentController extends Controller
      */
     public function update(Request $request, string $id)
     {
-        
+
         $appointment = Appointment::findOrFail($id);
         $this->authorize('update',$appointment);
         // 50
@@ -300,7 +313,7 @@ class AppointmentController extends Controller
                 "message_text" => "LOS PAGOS INGRESADOS SUPERAN AL NUEVO MONTO QUE QUIERE GUARDAR"
             ]);
         }
-        
+
         $appointment->update([
             "doctor_id" => $request->doctor_id,
             "date_appointment" => Carbon::parse($request->date_appointment)->format("Y-m-d h:i:s"),
@@ -326,5 +339,31 @@ class AppointmentController extends Controller
        return response()->json([
         "message" => 200,
        ]);
+    }
+
+    public function viewFaculties()
+    {
+        $this->authorize('create',Appointment::class);
+
+        // Carga la relación con user
+        $faculties = Faculty::get();
+
+        return response()->json([
+            "faculties" => $faculties,
+        ]);
+    }
+
+    public function viewDegreePrograms()
+    {
+        $this->authorize('create',Appointment::class);
+
+        // Carga la relación con user
+        $degreePrograms = DegreeProgram::whereHas('faculty', function ($query) {
+            $query->where('id', 1); // 1 es ingeniería
+        })->get();
+
+        return response()->json([
+            "degreePrograms" => $degreePrograms,
+        ]);
     }
 }
