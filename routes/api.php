@@ -76,6 +76,8 @@ Route::group([
     Route::post("appointmet/calendar",[AppointmentController::class,"calendar"]);
     Route::resource("appointmet",AppointmentController::class);
 
+    Route::get('subjects/{id}', [AppointmentController::class, 'viewSubjects']);
+
     Route::resource("appointmet-pay",AppointmentPayController::class);
     Route::resource("appointmet-attention",AppointmentAttentioncontroller::class);
 

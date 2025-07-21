@@ -23,10 +23,8 @@ class Appointment extends Model
         "date_appointment",
         "specialitie_id",
         "doctor_schedule_join_hour_id",
+        "modality_id",
         "user_id",
-        "amount",
-        "status_pay",
-        "status",
         "date_attention",
         "cron_state",
     ];
