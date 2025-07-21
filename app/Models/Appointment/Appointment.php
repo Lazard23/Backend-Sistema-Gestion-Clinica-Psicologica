@@ -71,11 +71,14 @@ class Appointment extends Model
         return $this->hasOne(AppointmentAttention::class);
     }
 
-    public function scopefilterAdvance($query,$specialitie_id,$name_doctor,$date,$user = null){
+    public function scopefilterAdvance($query,$specialitie_id,$name_doctor,$date,$user){
 
         if($user){
             if(str_contains(Str::upper($user->roles->first()->name),'DOCTOR')){
               $query->where("doctor_id",$user->id);
+            }
+            if(str_contains(Str::upper($user->roles->first()->name),'ESTUDIANTE')){
+              $query->where("patient_id",$user->id);
             }
         }
 
