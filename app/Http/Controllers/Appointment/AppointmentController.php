@@ -261,10 +261,8 @@ class AppointmentController extends Controller
             "date_appointment" => Carbon::parse($request->date_appointment)->format("Y-m-d h:i:s"),
             "specialitie_id" => $request->specialitie_id,
             "doctor_schedule_join_hour_id" => $request->doctor_schedule_join_hour_id,
+            "modality_id" => $request->appointment_modality,
             "user_id" => auth("api")->user()->id,
-            //Datos a quitar vde tabla appoin
-            "amount" => 10,
-            "status_pay" => 1
         ]);
 
         $subjects = $request->subjects;
