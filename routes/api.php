@@ -79,6 +79,10 @@ Route::group([
     Route::resource("appointmet-pay",AppointmentPayController::class);
     Route::resource("appointmet-attention",AppointmentAttentioncontroller::class);
 
+    //
+    Route::get("faculties", [AppointmentController::class, "viewFaculties"]);
+    Route::get("degreePrograms", [AppointmentController::class, "viewDegreePrograms"]);
+
     Route::post("dashboard/admin",[DashboardKpiController::class,"dashboard_admin"]);
     Route::post("dashboard/admin-year",[DashboardKpiController::class,"dashboard_admin_year"]);
 

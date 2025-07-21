@@ -52,13 +52,13 @@ class Appointment extends Model
     }
 
     public function patient() {
-        return $this->belongsTo(Patient::class);
+        return $this->belongsTo(User::class, 'patient_id');
     }
 
     public function specialitie() {
         return $this->belongsTo(Specialitie::class);
     }
-    
+
     public function doctor_schedule_join_hour() {
         return $this->belongsTo(DoctorScheduleJoinHour::class)->withTrashed();
     }
@@ -103,7 +103,7 @@ class Appointment extends Model
               $query->where("doctor_id",$user->id);
             }
         }
-        
+
         if($specialitie_id){
             $query->where("specialitie_id",$specialitie_id);
         }
@@ -130,5 +130,5 @@ class Appointment extends Model
         return $query;
     }
 
-    
+
 }
