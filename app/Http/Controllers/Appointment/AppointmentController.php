@@ -364,4 +364,21 @@ class AppointmentController extends Controller
             "degreePrograms" => $degreePrograms,
         ]);
     }
+
+    public function viewSubjects(string $id)
+    {
+        $this->authorize('create', Appointment::class);
+
+        // Obtener el máximo appointment_id para ese usuario
+        $maxAppointmentId = Subject::where('user_id', $id)
+            ->max('appointment_id');
+
+        $subjects = Subject::where('user_id', $id)
+                ->where('appointment_id', $maxAppointmentId)
+                ->get();
+
+        return response()->json([
+            "subjects" => $subjects,
+        ]);
+    }
 }
