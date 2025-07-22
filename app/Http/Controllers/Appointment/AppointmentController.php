@@ -13,6 +13,7 @@ use App\Models\Appointment\Appointment;
 use App\Models\Appointment\Faculty;
 use App\Models\Appointment\DegreeProgram;
 use App\Models\Patient\Subject;
+use App\Models\User;
 
 use App\Models\Doctor\DoctorScheduleDay;
 use App\Models\Appointment\AppointmentPay;
@@ -360,16 +361,29 @@ class AppointmentController extends Controller
     {
         $this->authorize('create', Appointment::class);
 
+        $user = User::find($id);
+
+        // Verificar si existe y si tiene el rol correcto
+        if (!$user || !$user->hasRole('estudiante')) {
+            if(!$patient){
+                return response()->json([
+                    "message" => 403,
+                ]);
+            }
+        }
+
         // Obtener el máximo appointment_id para ese usuario
         $maxAppointmentId = Subject::where('user_id', $id)
             ->max('appointment_id');
 
         $subjects = Subject::where('user_id', $id)
-                ->where('appointment_id', $maxAppointmentId)
-                ->get();
+            ->where('appointment_id', $maxAppointmentId)
+            ->get();
 
         return response()->json([
             "subjects" => $subjects,
+            "user" => $user->only(['name', 'surname'])
         ]);
     }
+
 }
