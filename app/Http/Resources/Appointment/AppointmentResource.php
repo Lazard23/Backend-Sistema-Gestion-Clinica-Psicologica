@@ -59,7 +59,7 @@ class AppointmentResource extends JsonResource
                 "id" => $this->resource->doctor->id,
                 "full_name" => $this->resource->doctor->name. ' '.$this->resource->doctor->surname
             ]: NULL,
-            "modality_id" => $this->resource->appointment_modality,
+            "modality_id" => $this->resource->modality_id,
             "status" => $this->resource->status,
             "created_at" => $this->resource->created_at->format("Y-m-d h:i A"),
         ];

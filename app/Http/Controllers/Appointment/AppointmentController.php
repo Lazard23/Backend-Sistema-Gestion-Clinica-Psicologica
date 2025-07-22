@@ -261,7 +261,7 @@ class AppointmentController extends Controller
             "date_appointment" => Carbon::parse($request->date_appointment)->format("Y-m-d h:i:s"),
             "specialitie_id" => $request->specialitie_id,
             "doctor_schedule_join_hour_id" => $request->doctor_schedule_join_hour_id,
-            "modality_id" => $request->appointment_modality,
+            "modality_id" => $request->modality_id,
             "user_id" => auth("api")->user()->id,
         ]);
 
@@ -303,22 +303,13 @@ class AppointmentController extends Controller
 
         $appointment = Appointment::findOrFail($id);
         $this->authorize('update',$appointment);
-        // 50
-        // 100 - 200 30
-        if($appointment->payments->sum("amount") > $request->amount){
-            return response()->json([
-                "message" => 403,
-                "message_text" => "LOS PAGOS INGRESADOS SUPERAN AL NUEVO MONTO QUE QUIERE GUARDAR"
-            ]);
-        }
 
         $appointment->update([
             "doctor_id" => $request->doctor_id,
             "date_appointment" => Carbon::parse($request->date_appointment)->format("Y-m-d h:i:s"),
             "specialitie_id" => $request->specialitie_id,
             "doctor_schedule_join_hour_id" => $request->doctor_schedule_join_hour_id,
-            "amount" => $request->amount,
-            "status_pay" => $appointment->payments->sum("amount")  != $request->amount ? 2 : 1,
+            "modality_id" => $request->modality_id,
         ]);
 
         return response()->json([
