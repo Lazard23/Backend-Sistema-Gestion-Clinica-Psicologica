@@ -11,7 +11,7 @@ use App\Http\Resources\Appointment\AppointmentCollection;
 
 class DashboardKpiController extends Controller
 {
-    
+
     public function config(){
         $users = User::orderBy("id","desc")
                 ->whereHas("roles",function($q){
@@ -29,12 +29,12 @@ class DashboardKpiController extends Controller
             }),
         ]);
     }
-    
+
     public function dashboard_admin(Request $request){
         if(!auth('api')->user()->can('admin_dashboard')){
             return response()->json(["message" => "EL USUARIO NO ESTA AUTORIZADO"],403);
         }
-        date_default_timezone_set('America/Lima');
+        date_default_timezone_set('America/El_Salvador');
         // MES ACTUAL - APPOINTMENTS
         $now = now();
         $num_appointments_current = DB::table("appointments")->where("deleted_at",NULL)
@@ -123,15 +123,15 @@ class DashboardKpiController extends Controller
             "num_appointments_current" => $num_appointments_current,
             "num_appointments_before" => $num_appointments_before,
             "porcentaje_d" => round($porcentajeD,2),
-            // 
+            //
             "num_patients_current" => $num_patients_current,
             "num_patients_before" => $num_patients_before,
             "porcentaje_dp" => round($porcentajeDP,2),
-            // 
+            //
             "num_appointments_attetion_current" => $num_appointments_attetion_current,
             "num_appointments_attetion_before" => $num_appointments_attetion_before,
             "porcentaje_da" => round($porcentajeDA,2),
-            // 
+            //
             "num_appointments_total_current" => $num_appointments_total_current,
             "num_appointments_total_before" => $num_appointments_total_before,
             "porcentaje_dt" => round($porcentajeDT,2),
@@ -170,7 +170,7 @@ class DashboardKpiController extends Controller
         foreach ($query_patients_speciality as $key => $query_specialitity) {
            $count_by_specialitity = $query_specialitity->count;
            // 100
-           // 15 -> 15/100 -> 0.15 * 100 = 15 %    
+           // 15 -> 15/100 -> 0.15 * 100 = 15 %
            $percentage = round(($count_by_specialitity/$total_patients_speciality) * 100,2);
            $query_patients_speciality_percentage->push([
             "name" => $query_specialitity->name,
@@ -205,7 +205,7 @@ class DashboardKpiController extends Controller
         if(!auth('api')->user()->can('doctor_dashboard')){
             return response()->json(["message" => "EL USUARIO NO ESTA AUTORIZADO"],403);
         }
-        date_default_timezone_set('America/Lima');
+        date_default_timezone_set('America/El_Salvador');
 
         $doctor_id = $request->doctor_id;
         // MES ACTUAL - APPOINTMENTS
@@ -309,15 +309,15 @@ class DashboardKpiController extends Controller
             "num_appointments_current" => $num_appointments_current,
             "num_appointments_before" => $num_appointments_before,
             "porcentaje_d" => round($porcentajeD,2),
-            // 
+            //
             "num_appointments_attetion_current" => $num_appointments_attetion_current,
             "num_appointments_attetion_before" => $num_appointments_attetion_before,
             "porcentaje_da" => round($porcentajeDA,2),
-            // 
+            //
             "num_appointments_total_pay_current" => $num_appointments_total_pay_current,
             "num_appointments_total_pay_before" => $num_appointments_total_pay_before,
             "porcentaje_dt" => round($porcentajeDT,2),
-            // 
+            //
             "num_appointments_total_pending_current" => $num_appointments_total_pending_current,
             "num_appointments_total_pending_before" => $num_appointments_total_pending_before,
             "porcentaje_dtp" => round($porcentajeDTP,2),
@@ -381,7 +381,7 @@ class DashboardKpiController extends Controller
                                     ->orderBy("year")
                                     ->orderBy("month")
                                     ->get();
-         
+
         $join_n_appointments_years = collect([]);
         $months_name = array("Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre");
 

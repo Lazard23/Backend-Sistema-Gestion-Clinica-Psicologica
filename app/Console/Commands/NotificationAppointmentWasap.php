@@ -28,21 +28,21 @@ class NotificationAppointmentWasap extends Command
     public function handle()
     {
         //
-        date_default_timezone_set("America/Lima");
+        date_default_timezone_set("America/El_Salvador");;
         $simulet_hour_number = date("2023-11-27 9:20:35");//strtotime(date("2023-10-24 09:35:35"));
         $appointments = Appointment::whereDate("date_appointment","2023-11-27")//now()->format("Y-m-d")
-                                    ->where("status",1) 
+                                    ->where("status",1)
                                     ->get();
         $now_time_number = strtotime($simulet_hour_number);//now()->format("Y-m-d h:i:s")
         $patients = collect([]);
         foreach ($appointments as $key => $appointment) {
             $hour_start = $appointment->doctor_schedule_join_hour->doctor_schedule_hour->hour_start;
             $hour_end = $appointment->doctor_schedule_join_hour->doctor_schedule_hour->hour_end;
-            
+
             // 2023-10-25 08:30:00 -> 2023-10-25 07:30:00
             $hour_start = strtotime(Carbon::parse("2023-11-27"." ".$hour_start)->subHour());
             $hour_end = strtotime(Carbon::parse("2023-11-27"." ".$hour_end)->subHour());
-           
+
             if($hour_start <= $now_time_number && $hour_end >= $now_time_number){
                 $patients->push([
                     "name" => $appointment->patient->name,
@@ -61,9 +61,9 @@ class NotificationAppointmentWasap extends Command
 
         foreach ($patients as $key => $patient) {
             $accessToken = 'EAAFQqJKpYMkBOZBl3W4ZARhFd5QO4ZCXjLBYsSrTMNKDvbGnQaaFvxSt4tv7lFdenjw3RPZC9o0Y0IwE6PFPF54ixFtyfGCXhmRJsYXDIfWZCcKnLwN5yWZAtzMv2igZCyQK44RDm5tV5ZBo93CVZAuQ4yWc80diIGHkxGKIzZCGCRXtsnRu6nFB2WZCynWsjantvsBNhHfE364MxxvWBPQkIhulrMzlruhtQ6h7QZDZD';
-         
+
             $fbApiUrl = 'https://graph.facebook.com/v17.0/137404272785248/messages';
-        
+
             $data = [
                 'messaging_product' => 'whatsapp',
                 'to' => 'xxxxxxxxxxxxxx',
@@ -94,32 +94,32 @@ class NotificationAppointmentWasap extends Command
                                     "type"=> "text",
                                     "text"=>  $patient["doctor_full_name"]
                                 ],
-                            ] 
+                            ]
                         ],
                     ],
                 ],
             ];
-            
+
             $headers = [
                 'Authorization: Bearer ' . $accessToken,
                 'Content-Type: application/json',
             ];
-            
+
             $ch = curl_init($fbApiUrl);
             curl_setopt($ch, CURLOPT_POST, 1);
             curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($data));
             curl_setopt($ch, CURLOPT_HTTPHEADER, $headers);
             curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-            
+
             $response = curl_exec($ch);
             $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-            
+
             curl_close($ch);
-            
+
             echo "HTTP Code: $httpCode\n";
             echo "Response:\n$response\n";
         }
-        
+
         dd($patients);
     }
 }

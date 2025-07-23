@@ -101,7 +101,7 @@ class AppointmentController extends Controller
         $hour = $request->hour;
         $specialitie_id = $request->specialitie_id;
 
-        date_default_timezone_set('America/Lima');
+        date_default_timezone_set('America/El_Salvador');
         Carbon::setLocale('es');
         DB::statement("SET lc_time_names = 'es_ES'");
 

@@ -25,7 +25,7 @@ class AppointmentAttentioncontroller extends Controller
         $appointment = Appointment::findOrFail($request->appointment_id);
 
         $appointment_attention = $appointment->attention;
-        
+
         $request->request->add(["receta_medica" => json_encode($request->medical)]);
         if($appointment_attention){
             $this->authorize('view',$appointment_attention);
@@ -38,7 +38,7 @@ class AppointmentAttentioncontroller extends Controller
         }else{
             $this->authorize('viewAppointment',$appointment);
             AppointmentAttention::create($request->all());
-            date_default_timezone_set('America/Lima');
+            date_default_timezone_set('America/El_Salvador');
             $appointment->update(["status" => 2,
             "date_attention" => now()]);
         }

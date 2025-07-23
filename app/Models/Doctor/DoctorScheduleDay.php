@@ -19,16 +19,16 @@ class DoctorScheduleDay extends Model
 
     public function setCreatedAtAttribute($value)
     {
-    	date_default_timezone_set('America/Lima');
+    	date_default_timezone_set('America/El_Salvador');
         $this->attributes["created_at"]= Carbon::now();
     }
 
     public function setUpdatedAtAttribute($value)
     {
-    	date_default_timezone_set("America/Lima");
+    	date_default_timezone_set("America/El_Salvador");;
         $this->attributes["updated_at"]= Carbon::now();
     }
-    
+
     public function schedules_hours() {
         return $this->hasMany(DoctorScheduleJoinHour::class);
     }
