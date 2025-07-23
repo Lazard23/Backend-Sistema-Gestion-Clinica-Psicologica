@@ -143,11 +143,9 @@ class AppointmentController extends Controller
                     // whereHas("doctor_schedule_join_hour",function($q) use($segment){
                     //     $q->where("doctor_schedule_hour_id",$segment->doctor_schedule_hour->id);
                     //   })
-                    $appointment = Appointment::whereHas("doctor_schedule_join_hour",function($q) use($segment){
-                                                    $q->where("doctor_schedule_hour_id",$segment->doctor_schedule_hour_id);
-                                                })
-                                                ->whereDate("date_appointment",Carbon::parse($date_appointment)->format("Y-m-d"))
-                                                ->first();
+                    $appointment = Appointment::where("doctor_schedule_join_hour_id", $segment->id)
+                        ->whereDate("date_appointment", Carbon::parse($date_appointment)->format("Y-m-d"))
+                        ->first();
                     return [
                         "id" => $segment->id,
                         "doctor_schedule_day_id" => $segment->doctor_schedule_day_id,
