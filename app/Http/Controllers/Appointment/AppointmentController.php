@@ -14,6 +14,7 @@ use App\Models\Appointment\Faculty;
 use App\Models\Appointment\DegreeProgram;
 use App\Models\Patient\Subject;
 use App\Models\User;
+use \App\Models\Doctor\Room;
 
 use App\Models\Doctor\DoctorScheduleDay;
 use App\Models\Appointment\AppointmentPay;
@@ -98,7 +99,8 @@ class AppointmentController extends Controller
     public function filter(Request $request) {
         $this->authorize('filter',Appointment::class);
         $date_appointment = $request->date_appointment;
-        $hour = $request->hour;
+        $hour = ltrim($request->hour, '0'); //sin 0 iniciales
+
         $specialitie_id = $request->specialitie_id;
 
         date_default_timezone_set('America/El_Salvador');
@@ -125,6 +127,9 @@ class AppointmentController extends Controller
                                                 ->whereHas("doctor_schedule_hour",function($q) use($hour) {
                                                     $q->where("hour",$hour);
                                                 })->get();
+            //Sala
+            $room = Room::where('user_id', $doctor_q->doctor->id)->first();
+
             // ARMAMOS UNA LISTA DE DOCTORES CON LOS SEGMENTOS DE SU HORA (MARCAMOS CUALES SE ENCUENTRAN OCUPADOS)
             $doctors->push([
                 // DATOS DEL DOCTOR
@@ -134,6 +139,11 @@ class AppointmentController extends Controller
                     "specialitie" => [
                         "id" => $doctor_q->doctor->specialitie->id,
                         "name" => $doctor_q->doctor->specialitie->name,
+                    ],
+                    "room" => [
+                        "id" => $room ? $room->id : null,
+                        "name" => $room ? $room->name : 'No disponible',
+                        "link" => $room ? $room->link : null,
                     ],
                 ],
                 // DATOS DEL SEGMENTO EN UN FORMATO PARA EL FRONTEND
@@ -362,7 +372,7 @@ class AppointmentController extends Controller
         $user = User::find($id);
 
         // Verificar si existe y si tiene el rol correcto
-        if (!$user || !$user->hasRole('estudiante')) {
+        if (!$user || !$user->hasRole('Estudiante')) {
             if(!$patient){
                 return response()->json([
                     "message" => 403,

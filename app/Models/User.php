@@ -8,6 +8,7 @@ use App\Models\Doctor\Specialitie;
 use Spatie\Permission\Traits\HasRoles;
 use Tymon\JWTAuth\Contracts\JWTSubject;
 use App\Models\Doctor\DoctorScheduleDay;
+use App\Models\Doctor\Room;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -28,7 +29,7 @@ class User extends Authenticatable implements JWTSubject
         'email',
         'password',
 
-        // 
+        //
         "surname",
         "specialitie_id",
         "mobile",
@@ -69,7 +70,7 @@ class User extends Authenticatable implements JWTSubject
     {
         return $this->getKey();
     }
- 
+
     /**
      * Return a key value array, containing any custom claims to be added to the JWT.
      *
@@ -87,4 +88,5 @@ class User extends Authenticatable implements JWTSubject
     public function schedule_days() {
         return $this->hasMany(DoctorScheduleDay::class);
     }
+
 }
