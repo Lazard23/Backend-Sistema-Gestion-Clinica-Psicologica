@@ -13,6 +13,7 @@ use App\Models\Appointment\Appointment;
 use App\Models\Appointment\Faculty;
 use App\Models\Appointment\DegreeProgram;
 use App\Models\Patient\Subject;
+use App\Models\Patient\SubjectUser;
 use App\Models\User;
 use \App\Models\Doctor\Room;
 
@@ -264,6 +265,9 @@ class AppointmentController extends Controller
             ]);
         }*/
 
+        $subjects = $request->subjects;
+        $groupId = DB::table('group_sequence')->insertGetId(['created_at' => now()]);
+
         $appointment =  Appointment::create([
             "doctor_id" => $request->doctor_id,
             "patient_id" => $request->patient_id,
@@ -272,17 +276,14 @@ class AppointmentController extends Controller
             "doctor_schedule_join_hour_id" => $request->doctor_schedule_join_hour_id,
             "modality_id" => $request->modality_id,
             "user_id" => auth("api")->user()->id,
+            "group_subjects_id" => $groupId,
         ]);
 
-        $subjects = $request->subjects;
-
-        foreach ($subjects as $subjectName) {
-            Subject::create([
-                'name' => $subjectName,
-                'user_id' => auth()->id(), // o el paciente asignado
-                'degree_programs_id' => $request->degree_program_id,
-                'appointment_id' => $appointment->id,
-                'modality_id' => intval($request->modality),
+        foreach ($subjects as $subject) {
+            SubjectUser::create([
+                'group_id' => $groupId,
+                'user_id' => auth()->id(), // paciente/estudiante
+                'subject_id' => $subject['id'],
             ]);
         }
 
