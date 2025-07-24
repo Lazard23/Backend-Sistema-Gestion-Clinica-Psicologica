@@ -365,6 +365,18 @@ class AppointmentController extends Controller
         ]);
     }
 
+    public function viewSubjectsByDegreeProgram(string $degree_program_id)
+    {
+        $this->authorize('create', Appointment::class);
+
+        $subjects = Subject::where('degree_programs_id', $degree_program_id)
+            ->get();
+
+        return response()->json([
+            "subjects" => $subjects
+        ]);
+    }
+
     public function viewSubjects(string $id)
     {
         $this->authorize('create', Appointment::class);

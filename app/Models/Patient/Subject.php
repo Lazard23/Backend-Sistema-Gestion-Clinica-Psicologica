@@ -13,10 +13,8 @@ class Subject extends Model
     protected $fillable = [
         'name',
         'code',
-        'user_id',
         'degree_programs_id',
-        'appointment_id',
-        'modality_id'
+        'appointment_id'
     ];
 
     public function setCreatedAtAttribute($value)
