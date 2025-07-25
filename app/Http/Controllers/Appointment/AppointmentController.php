@@ -318,7 +318,7 @@ class AppointmentController extends Controller
     {
 
         $appointment = Appointment::findOrFail($id);
-        $this->authorize('update',$appointment);
+        $this->authorize('edit_appointment',$appointment);
 
         $appointment->update([
             "doctor_id" => $request->doctor_id,
