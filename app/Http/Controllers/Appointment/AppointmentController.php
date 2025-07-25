@@ -266,7 +266,21 @@ class AppointmentController extends Controller
         }*/
 
         $subjects = $request->subjects;
-        $groupId = DB::table('group_sequence')->insertGetId(['created_at' => now()]);
+
+        $groupId = $request->subjects[0]['group_id'] ?? null;
+        if($request->subjects_are_different){
+
+            //Agregar nuevo grupo de materias
+            $groupId = DB::table('group_sequence')->insertGetId(['created_at' => now()]);
+
+            foreach ($subjects as $subject) {
+                SubjectUser::create([
+                    'group_id' => $groupId,
+                    'user_id' => auth()->id(), // paciente/estudiante
+                    'subject_id' => $subject['id'],
+                ]);
+            }
+        }
 
         $appointment =  Appointment::create([
             "doctor_id" => $request->doctor_id,
@@ -278,14 +292,6 @@ class AppointmentController extends Controller
             "user_id" => auth("api")->user()->id,
             "group_subjects_id" => $groupId,
         ]);
-
-        foreach ($subjects as $subject) {
-            SubjectUser::create([
-                'group_id' => $groupId,
-                'user_id' => auth()->id(), // paciente/estudiante
-                'subject_id' => $subject['id'],
-            ]);
-        }
 
         return response()->json([
             "message" => 200,
@@ -404,6 +410,7 @@ class AppointmentController extends Controller
         $subjects = $subjectUsers->map(function ($su) {
             return [
                 'id' => $su->subject->id,
+                'group_id' => $su->group_id,
                 'name' => $su->subject->name,
                 'code' => $su->subject->code,
                 'degree_programs_id' => $su->subject->degree_programs_id,
@@ -416,5 +423,4 @@ class AppointmentController extends Controller
             "user" => $user->only(['name', 'surname']),
         ]);
     }
-
 }
