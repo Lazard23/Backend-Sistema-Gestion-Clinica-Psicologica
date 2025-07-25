@@ -378,32 +378,42 @@ class AppointmentController extends Controller
         ]);
     }
 
-    public function viewSubjects(string $id)
+    public function viewSubjects(string $user_id)
     {
         $this->authorize('create', Appointment::class);
 
-        $user = User::find($id);
+        $user = User::find($user_id);
 
-        // Verificar si existe y si tiene el rol correcto
+        // Verificar si el usuario existe y tiene el rol correcto
         if (!$user || !$user->hasRole('Estudiante')) {
-            if(!$patient){
-                return response()->json([
-                    "message" => 403,
-                ]);
-            }
+            return response()->json([
+                "message" => 403,
+            ]);
         }
 
-        // Obtener el máximo appointment_id para ese usuario
-        $maxAppointmentId = Subject::where('user_id', $id)
-            ->max('appointment_id');
+        // Obtener el último group_id del estudiante
+        $lastGroupId = SubjectUser::where('user_id', $user_id)->max('group_id');
 
-        $subjects = Subject::where('user_id', $id)
-            ->where('appointment_id', $maxAppointmentId)
+            // Obtener las materias del último group_id usando relaciones
+        $subjectUsers = SubjectUser::where('user_id', $user_id)
+            ->where('group_id', $lastGroupId)
+            ->with('subject:id,name,code,degree_programs_id') // incluir el campo extra
             ->get();
+
+        // Obtener las materias del último group_id usando relaciones
+        $subjects = $subjectUsers->map(function ($su) {
+            return [
+                'id' => $su->subject->id,
+                'name' => $su->subject->name,
+                'code' => $su->subject->code,
+                'degree_programs_id' => $su->subject->degree_programs_id,
+                'modality_id' => null // aún no implementado
+            ];
+        });
 
         return response()->json([
             "subjects" => $subjects,
-            "user" => $user->only(['name', 'surname'])
+            "user" => $user->only(['name', 'surname']),
         ]);
     }
 

@@ -77,7 +77,7 @@ Route::group([
     Route::resource("appointmet",AppointmentController::class);
 
     Route::get('subjects/degree-program/{degree_program_id}', [AppointmentController::class, 'viewSubjectsByDegreeProgram']);
-    Route::get('subjects/{id}', [AppointmentController::class, 'viewSubjects']);
+    Route::get('subjects/{user_id}', [AppointmentController::class, 'viewSubjects']);
 
     Route::resource("appointmet-pay",AppointmentPayController::class);
     Route::resource("appointmet-attention",AppointmentAttentioncontroller::class);

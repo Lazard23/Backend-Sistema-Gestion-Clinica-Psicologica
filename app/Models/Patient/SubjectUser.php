@@ -5,7 +5,7 @@ namespace App\Models\patient;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Carbon\Carbon;
-
+use App\Models\Patient\Subject;
 class SubjectUser extends Model
 {
     use HasFactory;
@@ -28,5 +28,10 @@ class SubjectUser extends Model
     {
         date_default_timezone_set('America/El_Salvador');
         $this->attributes['updated_at'] = Carbon::now();
+    }
+
+    public function subject()
+    {
+        return $this->belongsTo(Subject::class, 'subject_id');
     }
 }
