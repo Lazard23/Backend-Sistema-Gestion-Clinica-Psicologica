@@ -199,6 +199,15 @@ class AppointmentController extends Controller
                     "title" => "CITA MEDICA - ".($appointment->doctor->name. ' '.$appointment->doctor->surname)." - ".$appointment->specialitie->name,
                     "start" => Carbon::parse($appointment->date_appointment)->format("Y-m-d")."T".$appointment->doctor_schedule_join_hour->doctor_schedule_hour->hour_start,
                     "end" => Carbon::parse($appointment->date_appointment)->format("Y-m-d")."T".$appointment->doctor_schedule_join_hour->doctor_schedule_hour->hour_end,
+
+                    // Campos adicionales para el modal
+                    "patient_name" => $appointment->patient->name . ' ' . $appointment->patient->surname,
+                    "doctor_name" => $appointment->doctor->name . ' ' . $appointment->doctor->surname,
+                    "date_appointment" => $appointment->date_appointment,
+                    "hour_start" => $appointment->doctor_schedule_join_hour->doctor_schedule_hour->hour_start,
+                    "hour_end" => $appointment->doctor_schedule_join_hour->doctor_schedule_hour->hour_end,
+                    "status" => $appointment->status ?? 'Pendiente',
+                    "access_link" => $appointment->room->link ?? 'No disponible',
                 ];
             })
         ]);

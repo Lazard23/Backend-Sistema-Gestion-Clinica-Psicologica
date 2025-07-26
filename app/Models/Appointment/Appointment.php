@@ -7,6 +7,8 @@ use App\Models\User;
 use Illuminate\Support\Str;
 use App\Models\Patient\Patient;
 use App\Models\Doctor\Specialitie;
+use App\Models\Doctor\Room;
+
 use Illuminate\Support\Facades\DB;
 use Illuminate\Database\Eloquent\Model;
 use App\Models\Doctor\DoctorScheduleJoinHour;
@@ -53,6 +55,10 @@ class Appointment extends Model
         return $this->belongsTo(User::class, 'patient_id');
     }
 
+    public function room() {
+        return $this->belongsTo(Room::class, 'doctor_id', 'user_id');
+    }
+
     public function specialitie() {
         return $this->belongsTo(Specialitie::class);
     }
@@ -97,10 +103,11 @@ class Appointment extends Model
         return $query;
     }
 
-    public function scopefilterAdvancePay($query, $specialitie_id, $search_doctor, $search_patient, $date_start, $date_end, $user = null)
+
+    public function scopeFilterAdvancePay($query, $specialitie_id, $search_doctor, $search_patient, $date_start, $date_end, $user = null)
     {
         if ($user) {
-            $role = Str::upper($user->roles->first()->name);
+            $role = Str::upper($user->roles->first()->name ?? '');
 
             if (str_contains($role, 'DOCTOR')) {
                 $query->where('doctor_id', $user->id);
@@ -117,29 +124,27 @@ class Appointment extends Model
 
         if ($search_doctor) {
             $query->whereHas('doctor', function ($q) use ($search_doctor) {
-                $q->where('users.name', 'like', '%' . $search_doctor . '%')
-                ->orWhere('users.surname', 'like', '%' . $search_doctor . '%')
-                ->orWhere('users.email', 'like', '%' . $search_doctor . '%');
+                $q->where('name', 'like', '%' . $search_doctor . '%')
+                ->orWhere('surname', 'like', '%' . $search_doctor . '%')
+                ->orWhere('email', 'like', '%' . $search_doctor . '%');
             });
         }
 
         if ($search_patient) {
             $query->whereHas('patient', function ($q) use ($search_patient) {
-                $q->where('patients.name', 'like', '%' . $search_patient . '%')
-                ->orWhere('patients.surname', 'like', '%' . $search_patient . '%')
-                ->orWhere('patients.email', 'like', '%' . $search_patient . '%');
+                $q->where('name', 'like', '%' . $search_patient . '%')
+                ->orWhere('surname', 'like', '%' . $search_patient . '%')
+                ->orWhere('email', 'like', '%' . $search_patient . '%');
             });
         }
 
         if ($date_start && $date_end) {
             $query->whereBetween('date_appointment', [
-                Carbon::parse($date_start)->format('Y-m-d'),
-                Carbon::parse($date_end)->format('Y-m-d')
+                Carbon::parse($date_start)->startOfDay()->toDateString(),
+                Carbon::parse($date_end)->endOfDay()->toDateString()
             ]);
         }
 
         return $query;
     }
-
-
 }
