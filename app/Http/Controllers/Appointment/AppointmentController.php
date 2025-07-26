@@ -187,16 +187,23 @@ class AppointmentController extends Controller
         $search_doctor = $request->search_doctor;
         $search_patient = $request->search_patient;
         $user = auth("api")->user();
+        $role = strtoupper(optional($user->roles->first())->name ?? '');
 
         $appointments = Appointment::filterAdvancePay($specialitie_id,$search_doctor,$search_patient,null,null,$user)
                     ->orderBy("id","desc")
                     ->get();
 
         return response()->json([
-            "appointments" => $appointments->map(function($appointment) {
+            "appointments" => $appointments->map(function($appointment) use($role) {
+
+                $isDoctorOrSuper = str_contains($role, 'DOCTOR') || str_contains($role, 'SUPERADMIN');
+
                 return [
                     "id" => $appointment->id,
-                    "title" => "CITA MEDICA - ".($appointment->doctor->name. ' '.$appointment->doctor->surname)." - ".$appointment->specialitie->name,
+                    "title" => "CITA MEDICA - ".($isDoctorOrSuper
+                        ? $appointment->patient->name . ' ' . $appointment->patient->surname
+                        : $appointment->doctor->name . ' ' . $appointment->doctor->surname
+                    ) . " - " . $appointment->specialitie->name,
                     "start" => Carbon::parse($appointment->date_appointment)->format("Y-m-d")."T".$appointment->doctor_schedule_join_hour->doctor_schedule_hour->hour_start,
                     "end" => Carbon::parse($appointment->date_appointment)->format("Y-m-d")."T".$appointment->doctor_schedule_join_hour->doctor_schedule_hour->hour_end,
 
