@@ -171,6 +171,16 @@ class DoctorsController extends Controller
         $role = Role::findOrFail($request->role_id);
         $user->assignRole($role);
 
+        //ALMACENAR SALA DE ATENCION
+
+        $room = new Room([
+            'name' => $request->room_name,
+            'link' => $request->room_link,
+            'user_id' => $user->id,
+        ]);
+
+        $room->save();
+
         // ALMACENAR LA DISPONIBILIDAD DE HORARIO DEL DOCTOR
 
         foreach ($schedule_hours as $key => $schedule_hour) {
