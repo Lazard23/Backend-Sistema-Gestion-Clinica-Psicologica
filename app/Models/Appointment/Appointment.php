@@ -67,10 +67,6 @@ class Appointment extends Model
         return $this->belongsTo(DoctorScheduleJoinHour::class)->withTrashed();
     }
 
-    public function payments() {
-        return $this->hasMany(AppointmentPay::class);
-    }
-
     public function attention() {
         return $this->hasOne(AppointmentAttention::class);
     }

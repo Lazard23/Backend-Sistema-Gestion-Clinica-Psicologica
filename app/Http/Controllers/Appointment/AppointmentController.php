@@ -18,7 +18,6 @@ use App\Models\User;
 use \App\Models\Doctor\Room;
 
 use App\Models\Doctor\DoctorScheduleDay;
-use App\Models\Appointment\AppointmentPay;
 use App\Models\Doctor\DoctorScheduleJoinHour;
 use App\Http\Resources\Appointment\AppointmentResource;
 use App\Http\Resources\Appointment\AppointmentCollection;
