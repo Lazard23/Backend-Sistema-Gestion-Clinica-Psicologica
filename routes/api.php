@@ -10,7 +10,6 @@ use App\Http\Controllers\Admin\Doctor\DoctorsController;
 use App\Http\Controllers\Dashboard\DashboardKpiController;
 use App\Http\Controllers\Admin\Doctor\SpecialityController;
 use App\Http\Controllers\Appointment\AppointmentController;
-use App\Http\Controllers\Appointment\AppointmentPayController;
 use App\Http\Controllers\Appointment\AppointmentAttentioncontroller;
 
 /*
@@ -79,7 +78,6 @@ Route::group([
     Route::get('subjects/degree-program/{degree_program_id}', [AppointmentController::class, 'viewSubjectsByDegreeProgram']);
     Route::get('subjects/{user_id}', [AppointmentController::class, 'viewSubjects']);
 
-    Route::resource("appointmet-pay",AppointmentPayController::class);
     Route::resource("appointmet-attention",AppointmentAttentioncontroller::class);
 
     //
