@@ -11,7 +11,7 @@ use App\Http\Resources\Appointment\AppointmentCollection;
 
 class DashboardKpiController extends Controller
 {
-
+    
     public function config(){
         $users = User::orderBy("id","desc")
                 ->whereHas("roles",function($q){
@@ -29,19 +29,55 @@ class DashboardKpiController extends Controller
             }),
         ]);
     }
-
+    
     public function dashboard_admin(Request $request){
         if(!auth('api')->user()->can('admin_dashboard')){
             return response()->json(["message" => "EL USUARIO NO ESTA AUTORIZADO"],403);
         }
         date_default_timezone_set('America/El_Salvador');
         // MES ACTUAL - APPOINTMENTS
+
         $now = now();
+
+        
         $num_appointments_current = DB::table("appointments")->where("deleted_at",NULL)
                             ->whereYear("date_appointment",$now->format("Y"))
                             ->whereMonth("date_appointment",$now->format("m"))
                             ->count();
-        // MES ANTERIOR - APPOINTMENTS
+
+        
+        // Nueva consulta para estadísticas por género
+        $genderStats = DB::table('users as u')
+            ->join('appointments as a', 'u.id', '=', 'a.patient_id')
+            ->whereNull('a.deleted_at')
+            ->whereYear('a.date_appointment', $now->format('Y'))
+            ->whereMonth('a.date_appointment', $now->format('m'))
+            ->select(
+                'u.gender',
+                DB::raw('COUNT(DISTINCT u.id) as user_count'),
+                DB::raw("CASE 
+                    WHEN u.gender = 1 THEN 'Masculino' 
+                    WHEN u.gender = 2 THEN 'Femenino' 
+                    ELSE 'Otro' 
+                END as gender_name")
+            )
+            ->groupBy('u.gender')
+            ->get();
+
+        // Formatear resultados de género
+        $genderData = [
+            'male' => 0,
+            'female' => 0
+        ];
+        
+        foreach ($genderStats as $stat) {
+            if ($stat->gender == 1) {
+                $genderData['male'] = $stat->user_count;
+            } elseif ($stat->gender == 2) {
+                $genderData['female'] = $stat->user_count;
+            }
+        }
+        /*// MES ANTERIOR - APPOINTMENTS
         $before = now()->subMonth();
         $num_appointments_before = DB::table("appointments")->where("deleted_at",NULL)
                             ->whereYear("date_appointment",$before->format("Y"))
@@ -118,23 +154,35 @@ class DashboardKpiController extends Controller
                                 ->orderBy("id","desc")
                                 ->take(5)
                                 ->get();
+        */
+        
+        // TOTAL DE CITAS REGISTRADAS POR MES (según created_at)
+        $num_appointments_by_month = DB::table('appointments')
+            ->selectRaw("DATE_FORMAT(created_at, '%Y-%m') as mes, COUNT(*) as total_citas")
+            ->whereNull('deleted_at')
+            ->groupByRaw("DATE_FORMAT(created_at, '%Y-%m')")
+            ->orderByRaw("mes ASC")
+            ->get();
+
         return response()->json([
-            "appointments" => AppointmentCollection::make($apointments),
+            /*"appointments" => AppointmentCollection::make($apointments),*/
             "num_appointments_current" => $num_appointments_current,
-            "num_appointments_before" => $num_appointments_before,
+            /*"num_appointments_before" => $num_appointments_before,
             "porcentaje_d" => round($porcentajeD,2),
-            //
+            // 
             "num_patients_current" => $num_patients_current,
             "num_patients_before" => $num_patients_before,
             "porcentaje_dp" => round($porcentajeDP,2),
-            //
+            // 
             "num_appointments_attetion_current" => $num_appointments_attetion_current,
             "num_appointments_attetion_before" => $num_appointments_attetion_before,
             "porcentaje_da" => round($porcentajeDA,2),
-            //
+            // 
             "num_appointments_total_current" => $num_appointments_total_current,
             "num_appointments_total_before" => $num_appointments_total_before,
-            "porcentaje_dt" => round($porcentajeDT,2),
+            "porcentaje_dt" => round($porcentajeDT,2),*/
+            "num_appointments_by_month" => $num_appointments_by_month,
+            "gender_stats" => $genderData,
         ]);
     }
 
@@ -170,7 +218,7 @@ class DashboardKpiController extends Controller
         foreach ($query_patients_speciality as $key => $query_specialitity) {
            $count_by_specialitity = $query_specialitity->count;
            // 100
-           // 15 -> 15/100 -> 0.15 * 100 = 15 %
+           // 15 -> 15/100 -> 0.15 * 100 = 15 %    
            $percentage = round(($count_by_specialitity/$total_patients_speciality) * 100,2);
            $query_patients_speciality_percentage->push([
             "name" => $query_specialitity->name,
@@ -200,11 +248,10 @@ class DashboardKpiController extends Controller
 
     }
 
+    //DASBOARD OF DOCTOR
     public function dashboard_doctor(Request $request){
 
-        if(!auth('api')->user()->can('doctor_dashboard')){
-            return response()->json(["message" => "EL USUARIO NO ESTA AUTORIZADO"],403);
-        }
+        
         date_default_timezone_set('America/El_Salvador');
 
         $doctor_id = $request->doctor_id;
@@ -222,6 +269,24 @@ class DashboardKpiController extends Controller
                             ->whereYear("date_appointment",$before->format("Y"))
                             ->whereMonth("date_appointment",$before->format("m"))
                             ->count();
+
+        // TOTAL POR MES ATENDIDO 2025
+        $totalAppointmentsCurrentYear = DB::table("appointments")
+                            ->whereNull("deleted_at")
+                            ->where("doctor_id", $doctor_id)
+                            ->whereYear("date_appointment", now()->format("Y"))
+                            ->count();
+        // TOTAL DE CITAS POR MES (agrupadas por fecha 'YYYY-MM') 262025
+        $totalAppointmentsByMonth = DB::table('appointments')
+                            ->select(
+                                DB::raw("DATE_FORMAT(date_appointment, '%Y-%m') as mes"),
+                                DB::raw("COUNT(*) as total")
+                            )
+                            ->whereNull("deleted_at")
+                            ->where("doctor_id", $doctor_id)
+                            ->groupBy("mes")
+                            ->orderBy("mes")
+                            ->get();
 
         // VS % - APPOINTMENTS
         $porcentajeD = 0;
@@ -309,18 +374,21 @@ class DashboardKpiController extends Controller
             "num_appointments_current" => $num_appointments_current,
             "num_appointments_before" => $num_appointments_before,
             "porcentaje_d" => round($porcentajeD,2),
-            //
+            // 
             "num_appointments_attetion_current" => $num_appointments_attetion_current,
             "num_appointments_attetion_before" => $num_appointments_attetion_before,
             "porcentaje_da" => round($porcentajeDA,2),
-            //
+            // 
             "num_appointments_total_pay_current" => $num_appointments_total_pay_current,
             "num_appointments_total_pay_before" => $num_appointments_total_pay_before,
             "porcentaje_dt" => round($porcentajeDT,2),
-            //
+            // 
             "num_appointments_total_pending_current" => $num_appointments_total_pending_current,
             "num_appointments_total_pending_before" => $num_appointments_total_pending_before,
             "porcentaje_dtp" => round($porcentajeDTP,2),
+            //return the total appointments for the current year 262025
+            "totalAppointmentsCurrentYear" => $totalAppointmentsCurrentYear,
+            "appointments_by_month" => $totalAppointmentsByMonth,
         ]);
     }
 
@@ -381,7 +449,7 @@ class DashboardKpiController extends Controller
                                     ->orderBy("year")
                                     ->orderBy("month")
                                     ->get();
-
+         
         $join_n_appointments_years = collect([]);
         $months_name = array("Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre");
 
