@@ -49,11 +49,11 @@ class AppointmentController extends Controller
     public function config(){
         $hours = [
             [
-                "id" => "08",
+                "id" => "8",
                 "name" => "8:00 AM",
             ],
             [
-                "id" => "09",
+                "id" => "9",
                 "name" => "9:00 AM",
             ],
             [
