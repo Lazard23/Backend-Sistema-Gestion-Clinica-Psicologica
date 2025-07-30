@@ -71,7 +71,7 @@ class Appointment extends Model
         return $this->hasOne(AppointmentAttention::class);
     }
 
-    public function scopefilterAdvance($query,$specialitie_id,$name_doctor,$date,$user){
+    public function scopefilterAdvance($query,$specialitie_id,$name_doctor,$name_patient,$date,$user){
 
         if($user){
             if(str_contains(Str::upper($user->roles->first()->name),'DOCTOR')){
@@ -90,6 +90,13 @@ class Appointment extends Model
             $query->whereHas("doctor",function($q) use($name_doctor){
                 $q->where("name","like","%".$name_doctor."%")
                 ->orWhere("surname","like","%".$name_doctor."%");
+            });
+        }
+
+        if($name_patient){
+            $query->whereHas("patient",function($q) use($name_patient){
+                $q->where("name","like","%".$name_patient."%")
+                ->orWhere("surname","like","%".$name_patient."%");
             });
         }
 

@@ -33,11 +33,13 @@ class AppointmentController extends Controller
     {
         $this->authorize('viewAny',Appointment::class);
         $specialitie_id = $request->specialitie_id;
-        $name_doctor = $request->search;
+        $name_doctor = $request->searchDoctor;
+        $name_patient = $request->searchPatient;
+
         $date = $request->date;
         $user = auth("api")->user();
 
-        $appointments = Appointment::filterAdvance($specialitie_id,$name_doctor,$date,$user)->orderBy("id","desc")
+        $appointments = Appointment::filterAdvance($specialitie_id,$name_doctor,$name_patient,$date,$user)->orderBy("id","desc")
                         ->paginate(20);
 
         return response()->json([
