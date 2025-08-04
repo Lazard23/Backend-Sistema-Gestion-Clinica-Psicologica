@@ -288,7 +288,10 @@ class AppointmentController extends Controller
         if($request->subjects_are_different){
 
             //Agregar nuevo grupo de materias
-            $groupId = DB::table('group_sequence')->insertGetId(['created_at' => now()]);
+            $groupId = DB::table('group_sequence')->insertGetId(
+                ['created_at' => now(),
+                'modality_id' => $request->modality
+            ]);
 
             foreach ($subjects as $subject) {
                 SubjectUser::create([
