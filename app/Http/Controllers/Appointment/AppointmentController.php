@@ -443,4 +443,17 @@ class AppointmentController extends Controller
             "user" => $user->only(['name', 'surname']),
         ]);
     }
+
+    public function viewAppointmentByPatientId(string $patient_id)
+    {
+        $this->authorize('medical_record',Appointment::class);
+
+        $appointments = Appointment::filterAdvanceByPatientId($patient_id)->orderBy("id","desc")
+                        ->paginate(20);
+
+        return response()->json([
+            "total" => $appointments->total(),
+            "appointments" => AppointmentCollection::make($appointments),
+        ]);
+    }
 }

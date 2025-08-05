@@ -106,6 +106,12 @@ class Appointment extends Model
         return $query;
     }
 
+    public function scopefilterAdvanceByPatientId($query, $patient_id){
+
+        $query->where("patient_id",$patient_id);
+
+        return $query;
+    }
 
     public function scopeFilterAdvancePay($query, $specialitie_id, $search_doctor, $search_patient, $date_start, $date_end, $user = null)
     {

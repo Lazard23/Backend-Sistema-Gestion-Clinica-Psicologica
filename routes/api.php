@@ -74,6 +74,7 @@ Route::group([
     Route::post("appointmet/filter",[AppointmentController::class,"filter"]);
     Route::post("appointmet/calendar",[AppointmentController::class,"calendar"]);
     Route::resource("appointmet",AppointmentController::class);
+    Route::get("appointmet/patient/{patient_id}",[AppointmentController::class,"viewAppointmentByPatientId"]);
 
     Route::get('subjects/degree-program/{degree_program_id}', [AppointmentController::class, 'viewSubjectsByDegreeProgram']);
     Route::get('subjects/{user_id}', [AppointmentController::class, 'viewSubjects']);
