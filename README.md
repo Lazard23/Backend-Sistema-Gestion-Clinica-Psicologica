@@ -74,7 +74,8 @@ http://localhost:8000
 9. Cuenta para 2FA:
 
 ```
-Crear una cuenta en: https://mailtrap.io
+Crear una cuenta en: https://mailtrap.io (no es ilimitado)
+o puedes usar  https://ethereal.email/  no necesita registro
 ```
 10. Modificar las varibales de entorno del correo:
 -> Elegir SMTP
