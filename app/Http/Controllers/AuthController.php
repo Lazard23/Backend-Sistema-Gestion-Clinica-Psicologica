@@ -37,7 +37,7 @@ class AuthController extends Controller
         return response()->json($user, 201);
     }
 
-    public function login()
+    /*public function login()
     {
         $credentials = request(['email', 'password']);
 
@@ -60,6 +60,50 @@ class AuthController extends Controller
                 'needs_otp' => true,
                 'email' => $user->email
             ]);
+        }
+
+        return $this->respondWithToken($token);
+    }*/
+
+    public function login()
+    {
+        $credentials = request(['email', 'password']);
+        $otpInput = request('otp_code');
+
+        if (! $token = auth('api')->attempt($credentials)) {
+            return response()->json(['message' => 'Credenciales inválidas'], 401);
+        }
+
+        $user = auth('api')->user();
+
+        // Si el usuario tiene 2FA habilitado
+        if ($user->is_2fa_enabled) {
+
+            // Si el código no ha sido enviado aún, o no se envió en el request
+            if (!$otpInput) {
+                // Generar y enviar nuevo OTP
+                $otp = rand(100000, 999999);
+                $user->otp_code = $otp;
+                $user->otp_expires_at = now()->addMinutes(5);
+                $user->save();
+
+                Mail::to($user->email)->send(new OtpCodeMail($otp));
+
+                return response()->json([
+                    'needs_otp' => true,
+                    'email' => $user->email
+                ]);
+            }
+
+            // Si se envió el OTP, validarlo
+            if ($user->otp_code !== $otpInput || now()->gt($user->otp_expires_at)) {
+                return response()->json(['message' => 'Código OTP inválido o expirado'], 400);
+            }
+
+            // Limpiar OTP una vez validado
+            $user->otp_code = null;
+            $user->otp_expires_at = null;
+            $user->save();
         }
 
         return $this->respondWithToken($token);
