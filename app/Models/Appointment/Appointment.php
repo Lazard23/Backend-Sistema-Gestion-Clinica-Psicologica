@@ -29,6 +29,7 @@ class Appointment extends Model
         "user_id",
         "date_attention",
         "group_subjects_id",
+        "status",
     ];
 
     public function setCreatedAtAttribute($value)

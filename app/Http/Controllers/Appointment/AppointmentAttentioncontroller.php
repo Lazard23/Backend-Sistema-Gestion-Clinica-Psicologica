@@ -36,7 +36,7 @@ class AppointmentAttentioncontroller extends Controller
 
             $appointment_attention->update($request->all());
         }else{
-            $this->authorize('viewAppointment',$appointment);
+            $this->authorize('view',$appointment);
             AppointmentAttention::create($request->all());
             date_default_timezone_set('America/El_Salvador');
             $appointment->update(["status" => 2,
