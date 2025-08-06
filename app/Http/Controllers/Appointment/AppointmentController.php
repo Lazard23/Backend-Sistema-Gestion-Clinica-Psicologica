@@ -426,15 +426,19 @@ class AppointmentController extends Controller
             ->with('subject:id,name,code,degree_programs_id') // incluir el campo extra
             ->get();
 
+        $modality_id = DB::table('group_sequence')
+            ->where('id', $lastGroupId)
+            ->value('modality_id');
+
         // Obtener las materias del último group_id usando relaciones
-        $subjects = $subjectUsers->map(function ($su) {
+        $subjects = $subjectUsers->map(function ($su) use ($modality_id) {
             return [
                 'id' => $su->subject->id,
                 'group_id' => $su->group_id,
                 'name' => $su->subject->name,
                 'code' => $su->subject->code,
                 'degree_programs_id' => $su->subject->degree_programs_id,
-                'modality_id' => null // aún no implementado
+                'modality_id' => $modality_id
             ];
         });
 
