@@ -92,4 +92,7 @@ Route::group([
     Route::post("dashboard/doctor",[DashboardKpiController::class,"dashboard_doctor"]);
     Route::get("dashboard/config",[DashboardKpiController::class,"config"]);
     Route::post("dashboard/doctor-year",[DashboardKpiController::class,"dashboard_doctor_year"]);
+
+    // NUEVA RUTA PARA PACIENTE - ESTUDIANTE
+    Route::get("dashboard/paciente", [DashboardKpiController::class, "dashboard_paciente"]);
 });
