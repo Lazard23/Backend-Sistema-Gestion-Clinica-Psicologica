@@ -21,6 +21,7 @@ use App\Models\Doctor\DoctorScheduleDay;
 use App\Models\Doctor\DoctorScheduleJoinHour;
 use App\Http\Resources\Appointment\AppointmentResource;
 use App\Http\Resources\Appointment\AppointmentCollection;
+use App\Http\Resources\User\UserResource;
 
 use function PHPSTORM_META\map;
 
@@ -444,7 +445,7 @@ class AppointmentController extends Controller
 
         return response()->json([
             "subjects" => $subjects,
-            "user" => $user->only(['name', 'surname']),
+            "user" => UserResource::make($user),
         ]);
     }
 

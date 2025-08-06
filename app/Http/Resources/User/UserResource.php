@@ -58,8 +58,7 @@ class UserResource extends JsonResource
             "email" => $this->resource->email,
             "birth_date" => $this->resource->birth_date ? Carbon::parse($this->resource->birth_date)->format("Y/m/d") : NULL,
             "gender" => $this->resource->gender,
-            "education" => $this->resource->education,
-            "designation" => $this->resource->designation,
+            "carnet" => $this->resource->carnet,
             "address" => $this->resource->address,
             "mobile" => $this->resource->mobile,
             "created_at" => $this->resource->created_at->format("Y/m/d"),
@@ -69,7 +68,6 @@ class UserResource extends JsonResource
                 "id" => $this->resource->specialitie->id,
                 "name" => $this->resource->specialitie->name,
             ]: NULL,
-            "avatar" => env("APP_URL")."storage/".$this->resource->avatar,
             "schedule_selecteds" => $HOUR_SCHEDULES,
             "days_name" => $days_name,
         ];
