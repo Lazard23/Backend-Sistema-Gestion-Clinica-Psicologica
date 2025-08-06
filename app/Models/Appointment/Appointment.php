@@ -29,6 +29,7 @@ class Appointment extends Model
         "user_id",
         "date_attention",
         "group_subjects_id",
+        "status",
     ];
 
     public function setCreatedAtAttribute($value)
@@ -106,6 +107,12 @@ class Appointment extends Model
         return $query;
     }
 
+    public function scopefilterAdvanceByPatientId($query, $patient_id){
+
+        $query->where("patient_id",$patient_id);
+
+        return $query;
+    }
 
     public function scopeFilterAdvancePay($query, $specialitie_id, $search_doctor, $search_patient, $date_start, $date_end, $user = null)
     {

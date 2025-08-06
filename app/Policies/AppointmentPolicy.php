@@ -36,9 +36,11 @@ class AppointmentPolicy
         if($user->can('edit_appointment')){
             if(str_contains(Str::upper($user->roles->first()->name),'DOCTOR')){
                 // DOCTOR
+                return true;
+                /* que solo el doctor que lo creo, pueda ver la cita medica
                 if($user->id == $appointment->doctor_id){
                     return true;
-                }
+                }*/
             }else{
                 // EL USUARIO QUE HA REGISTRADO LA CITA MEDICA
                 // if($user->id == $appointment->user_id){
@@ -78,7 +80,7 @@ class AppointmentPolicy
         }
         return false;
     }
-    
+
     /**
      * Determine whether the user can create models.
      */

@@ -50,7 +50,7 @@ Route::group([
     Route::resource("roles",RolesController::class);
 
     Route::get("staffs/config",[StaffsController::class,"config"]);
-    Route::post("staffs/{id}",[StaffsController::class,""]);
+    Route::post("staffs/{id}",[StaffsController::class,"update"]);
     Route::resource("staffs",StaffsController::class);
     //
     Route::resource("specialities",SpecialityController::class);
@@ -76,6 +76,7 @@ Route::group([
     Route::post("appointmet/filter",[AppointmentController::class,"filter"]);
     Route::post("appointmet/calendar",[AppointmentController::class,"calendar"]);
     Route::resource("appointmet",AppointmentController::class);
+    Route::get("appointmet/patient/{patient_id}",[AppointmentController::class,"viewAppointmentByPatientId"]);
 
     Route::get('subjects/degree-program/{degree_program_id}', [AppointmentController::class, 'viewSubjectsByDegreeProgram']);
     Route::get('subjects/{user_id}', [AppointmentController::class, 'viewSubjects']);

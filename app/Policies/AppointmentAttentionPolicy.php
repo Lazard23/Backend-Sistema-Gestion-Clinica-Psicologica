@@ -25,9 +25,11 @@ class AppointmentAttentionPolicy
         if($user->can('attention_appointment')){//
             if(str_contains(Str::upper($user->roles->first()->name),'DOCTOR')){
                 // DOCTOR
+                return true;
+                /*
                 if($user->id == $appointmentAttention->appointment->doctor_id){
                     return true;
-                }
+                }*/
             }else{
                 // EL USUARIO QUE HA REGISTRADO LA CITA MEDICA
                 if($user->id == $appointmentAttention->appointment->user_id){
