@@ -125,6 +125,23 @@ class DashboardKpiController extends Controller
             ->groupByRaw("DATE_FORMAT(created_at, '%Y-%m')")
             ->orderByRaw("mes ASC")
             ->get();
+        
+        // Total de citas del mes actual agrupadas por facultad
+        $appointmentsByFaculty = DB::table('appointments as a')
+            ->join('subjects_users as su', 'su.group_id', '=', 'a.group_subjects_id')
+            ->join('subjects as s', 's.id', '=', 'su.subject_id')
+            ->join('degree_programs as dp', 'dp.id', '=', 's.degree_programs_id')
+            ->join('faculties as f', 'f.id', '=', 'dp.faculty_id')
+            ->whereNull('a.deleted_at')
+            ->whereDate('a.date_appointment', '>=', now()->copy()->startOfMonth())
+            ->whereDate('a.date_appointment', '<', now()->copy()->startOfMonth()->addMonth())
+            ->select(
+                'f.name as facultad',
+                DB::raw('COUNT(DISTINCT a.id) as total_citas')
+            )
+            ->groupBy('f.name')
+            ->orderByDesc('total_citas')
+            ->get();
 
         return response()->json([
             "num_appointments_current" => $num_appointments_current,
@@ -132,6 +149,7 @@ class DashboardKpiController extends Controller
             "appointments_by_month_real" => $appointmentsByMonth,
             "gender_stats" => $genderData,
             "modality_stats" => $modalityData,
+            "appointments_by_faculty" => $appointmentsByFaculty,
         ]);
     }
 
