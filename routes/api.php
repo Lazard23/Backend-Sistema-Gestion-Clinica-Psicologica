@@ -56,6 +56,7 @@ Route::group([
     Route::get("doctors/profile/{id}",[DoctorsController::class,"profile"]);
     Route::get("doctors/config",[DoctorsController::class,"config"]);
     Route::post("doctors/{id}",[DoctorsController::class,"update"]);
+    Route::post("doctors/attention-hours/{id}",[DoctorsController::class,"updateAttentionHours"]);
     Route::resource("doctors",DoctorsController::class);
     //
     Route::get("doctors/rooms/view",[DoctorsController::class,"viewRooms"]);
