@@ -40,6 +40,8 @@ Route::group([
     Route::post('/me', [AuthController::class, 'me'])->name('me');
     Route::post('/list', [AuthController::class, 'list']);
     Route::post('/reg', [AuthController::class, 'reg']);
+    Route::post('/verify-otp', [AuthController::class, 'verifyOtp'])->name('verify-otp');
+    Route::post('/resend-otp', [AuthController::class, 'resendOtp'])->name('resend-otp');
 });
 
 Route::group([
@@ -92,4 +94,7 @@ Route::group([
     Route::post("dashboard/doctor",[DashboardKpiController::class,"dashboard_doctor"]);
     Route::get("dashboard/config",[DashboardKpiController::class,"config"]);
     Route::post("dashboard/doctor-year",[DashboardKpiController::class,"dashboard_doctor_year"]);
+
+    // NUEVA RUTA PARA PACIENTE - ESTUDIANTE
+    Route::get("dashboard/paciente", [DashboardKpiController::class, "dashboard_paciente"]);
 });

@@ -38,14 +38,11 @@ class DashboardKpiController extends Controller
         // MES ACTUAL - APPOINTMENTS
 
         $now = now();
-
-        
         $num_appointments_current = DB::table("appointments")->where("deleted_at",NULL)
                             ->whereYear("date_appointment",$now->format("Y"))
                             ->whereMonth("date_appointment",$now->format("m"))
                             ->count();
 
-        
         // Nueva consulta para estadísticas por género
         $genderStats = DB::table('users as u')
             ->join('appointments as a', 'u.id', '=', 'a.patient_id')
@@ -63,6 +60,20 @@ class DashboardKpiController extends Controller
             )
             ->groupBy('u.gender')
             ->get();
+        
+        // TOTAL DE CITAS POR MES (según date_appointment, año actual)
+        $appointmentsByMonth = DB::table('appointments')
+            ->selectRaw('
+                MONTH(date_appointment) AS mes_num,
+                MONTHNAME(date_appointment) AS mes_nombre,
+                COUNT(*) AS total_citas
+            ')
+            ->whereNotNull('date_appointment')
+            ->whereNull('deleted_at')
+            ->whereYear('date_appointment', $now->format('Y'))
+            ->groupByRaw('MONTH(date_appointment), MONTHNAME(date_appointment)')
+            ->orderByRaw('mes_num')
+            ->get();
 
         // Formatear resultados de género
         $genderData = [
@@ -77,84 +88,35 @@ class DashboardKpiController extends Controller
                 $genderData['female'] = $stat->user_count;
             }
         }
-        /*// MES ANTERIOR - APPOINTMENTS
-        $before = now()->subMonth();
-        $num_appointments_before = DB::table("appointments")->where("deleted_at",NULL)
-                            ->whereYear("date_appointment",$before->format("Y"))
-                            ->whereMonth("date_appointment",$before->format("m"))
-                            ->count();
 
-        // VS % - APPOINTMENTS
-        $porcentajeD = 0;
-        if($num_appointments_before > 0){
-            $porcentajeD = (($num_appointments_current - $num_appointments_before) / $num_appointments_before)*100;
+        // Modalidad - MES ACTUAL 05.08.2025
+        $modalityStats = DB::table('appointments as a')
+            ->join('modality as m', 'a.modality_id', '=', 'm.id')
+            ->whereNull('a.deleted_at')
+            ->whereYear('a.date_appointment', $now->format('Y'))
+            ->whereMonth('a.date_appointment', $now->format('m'))
+            ->whereIn('m.type', ['EN_LINEA', 'PRESENCIAL'])
+            ->select(
+                'm.type as modalidad',
+                DB::raw('COUNT(*) as total_citas')
+            )
+            ->groupBy('m.type')
+            ->orderBy('modalidad')
+            ->get();
+
+        // Formatear resultados de modalidad (opcional)
+        $modalityData = [
+            'online' => 0,
+            'presencial' => 0
+        ];
+
+        foreach ($modalityStats as $mod) {
+            if ($mod->modalidad === 'EN_LINEA') {
+                $modalityData['online'] = $mod->total_citas;
+            } elseif ($mod->modalidad === 'PRESENCIAL') {
+                $modalityData['presencial'] = $mod->total_citas;
+            }
         }
-
-        // MES ACTUAL - PATIENTS
-        $now = now();
-        $num_patients_current = DB::table("patients")->where("deleted_at",NULL)
-                            ->whereYear("created_at",$now->format("Y"))
-                            ->whereMonth("created_at",$now->format("m"))
-                            ->count();
-        // MES ANTERIOR - PATIENTS
-        $before = now()->subMonth();
-        $num_patients_before = DB::table("patients")->where("deleted_at",NULL)
-                            ->whereYear("created_at",$before->format("Y"))
-                            ->whereMonth("created_at",$before->format("m"))
-                            ->count();
-
-        // VS % - PATIENTS
-        $porcentajeDP = 0;
-        if($num_patients_before > 0){
-            $porcentajeDP = (($num_patients_current - $num_patients_before) / $num_patients_before)*100;
-        }
-
-        // MES ACTUAL - APPOINTMENTS-ATTENTION
-        $now = now();
-        $num_appointments_attetion_current = DB::table("appointments")->where("deleted_at",NULL)
-                            ->whereYear("date_attention",$now->format("Y"))
-                            ->whereMonth("date_attention",$now->format("m"))
-                            ->count();
-        // MES ANTERIOR - APPOINTMENTS-ATTENTION
-        $before = now()->subMonth();
-        $num_appointments_attetion_before = DB::table("appointments")->where("deleted_at",NULL)
-                            ->whereYear("date_attention",$before->format("Y"))
-                            ->whereMonth("date_attention",$before->format("m"))
-                            ->count();
-
-        // VS % - APPOINTMENTS-ATTENTION
-        $porcentajeDA = 0;
-        if($num_appointments_attetion_before > 0){
-            $porcentajeDA = (($num_appointments_attetion_current - $num_appointments_attetion_before) / $num_appointments_attetion_before)*100;
-        }
-
-
-        // MES ACTUAL - APPOINTMENTS-TOTAL $
-        $now = now();
-        $num_appointments_total_current = DB::table("appointments")->where("deleted_at",NULL)
-                            ->whereYear("date_appointment",$now->format("Y"))
-                            ->whereMonth("date_appointment",$now->format("m"))
-                            ->sum("appointments.amount");
-        // MES ANTERIOR - APPOINTMENTS-TOTAL $
-        $before = now()->subMonth();
-        $num_appointments_total_before = DB::table("appointments")->where("deleted_at",NULL)
-                            ->whereYear("date_appointment",$before->format("Y"))
-                            ->whereMonth("date_appointment",$before->format("m"))
-                            ->sum("appointments.amount");
-
-        // VS % - APPOINTMENTS-TOTAL $
-        $porcentajeDT = 0;
-        if($num_appointments_total_before > 0){
-            $porcentajeDT = (($num_appointments_total_current - $num_appointments_total_before) / $num_appointments_total_before)*100;
-        }
-
-        $apointments = Appointment::whereYear("date_appointment",$now->format("Y"))
-                                ->whereMonth("date_appointment",$now->format("m"))
-                                ->where("status",1)
-                                ->orderBy("id","desc")
-                                ->take(5)
-                                ->get();
-        */
         
         // TOTAL DE CITAS REGISTRADAS POR MES (según created_at)
         $num_appointments_by_month = DB::table('appointments')
@@ -163,26 +125,31 @@ class DashboardKpiController extends Controller
             ->groupByRaw("DATE_FORMAT(created_at, '%Y-%m')")
             ->orderByRaw("mes ASC")
             ->get();
+        
+        // Total de citas del mes actual agrupadas por facultad
+        $appointmentsByFaculty = DB::table('appointments as a')
+            ->join('subjects_users as su', 'su.group_id', '=', 'a.group_subjects_id')
+            ->join('subjects as s', 's.id', '=', 'su.subject_id')
+            ->join('degree_programs as dp', 'dp.id', '=', 's.degree_programs_id')
+            ->join('faculties as f', 'f.id', '=', 'dp.faculty_id')
+            ->whereNull('a.deleted_at')
+            ->whereDate('a.date_appointment', '>=', now()->copy()->startOfMonth())
+            ->whereDate('a.date_appointment', '<', now()->copy()->startOfMonth()->addMonth())
+            ->select(
+                'f.name as facultad',
+                DB::raw('COUNT(DISTINCT a.id) as total_citas')
+            )
+            ->groupBy('f.name')
+            ->orderByDesc('total_citas')
+            ->get();
 
         return response()->json([
-            /*"appointments" => AppointmentCollection::make($apointments),*/
             "num_appointments_current" => $num_appointments_current,
-            /*"num_appointments_before" => $num_appointments_before,
-            "porcentaje_d" => round($porcentajeD,2),
-            // 
-            "num_patients_current" => $num_patients_current,
-            "num_patients_before" => $num_patients_before,
-            "porcentaje_dp" => round($porcentajeDP,2),
-            // 
-            "num_appointments_attetion_current" => $num_appointments_attetion_current,
-            "num_appointments_attetion_before" => $num_appointments_attetion_before,
-            "porcentaje_da" => round($porcentajeDA,2),
-            // 
-            "num_appointments_total_current" => $num_appointments_total_current,
-            "num_appointments_total_before" => $num_appointments_total_before,
-            "porcentaje_dt" => round($porcentajeDT,2),*/
             "num_appointments_by_month" => $num_appointments_by_month,
+            "appointments_by_month_real" => $appointmentsByMonth,
             "gender_stats" => $genderData,
+            "modality_stats" => $modalityData,
+            "appointments_by_faculty" => $appointmentsByFaculty,
         ]);
     }
 
@@ -472,4 +439,40 @@ class DashboardKpiController extends Controller
         ]);
 
     }
+
+    /*FUNCIONES PARA EL ESTUDIANTE*/
+    public function dashboard_paciente(Request $request)
+    {
+        $user = auth('api')->user(); // usuario logueado
+
+        if (!$user) {
+            return response()->json(["message" => "NO AUTENTICADO"], 401);
+        }
+
+        date_default_timezone_set('America/El_Salvador');
+
+        $now = now();
+
+        // Citas del usuario logueado, por mes, año actual, estado pendiente vs atendidas
+        $appointmentsStats = DB::table('appointments')
+            ->selectRaw('
+                MONTH(date_appointment) AS mes,
+                MONTHNAME(date_appointment) AS mes_nombre,
+                SUM(CASE WHEN status = 1 THEN 1 ELSE 0 END) AS citas_pendientes,
+                SUM(CASE WHEN status = 2 THEN 1 ELSE 0 END) AS citas_atendidas
+            ')
+            ->where('user_id', $user->id)
+            ->whereNull('deleted_at')
+            ->whereYear('date_appointment', $now->year)
+            ->groupByRaw('MONTH(date_appointment), MONTHNAME(date_appointment)')
+            ->orderByRaw('mes')
+            ->get();
+
+        return response()->json([
+            'appointments_stats' => $appointmentsStats,
+            'year' => $now->year,
+            'user_id' => $user->id,
+        ]);
+    }
+    // Aquí podrías agregar más estadísticas específicas del paciente si es necesario
 }
