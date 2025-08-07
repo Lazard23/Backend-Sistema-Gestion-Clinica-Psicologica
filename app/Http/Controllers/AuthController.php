@@ -149,6 +149,7 @@ class AuthController extends Controller
                 "surname" => auth('api')->user()->surname,
                 // "avatar" => auth('api')->user()->avartar,
                 "email"=> auth('api')->user()->email,
+                "carnet" => auth('api')->user()->carnet,
                 "roles" => auth('api')->user()->getRoleNames(),
                 "permissions" => $permissions,
             ],

@@ -297,7 +297,7 @@ class AppointmentController extends Controller
             foreach ($subjects as $subject) {
                 SubjectUser::create([
                     'group_id' => $groupId,
-                    'user_id' => auth()->id(), // paciente/estudiante
+                    'user_id' => $request->patient_id, // paciente/estudiante
                     'subject_id' => $subject['id'],
                 ]);
             }

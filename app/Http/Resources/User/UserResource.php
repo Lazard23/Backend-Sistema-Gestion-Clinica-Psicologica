@@ -60,6 +60,7 @@ class UserResource extends JsonResource
             "gender" => $this->resource->gender,
             "carnet" => $this->resource->carnet,
             "address" => $this->resource->address,
+            "carnet" => $this->resource->carnet,
             "mobile" => $this->resource->mobile,
             "created_at" => $this->resource->created_at->format("Y/m/d"),
             "role" => $this->resource->roles->first(),
