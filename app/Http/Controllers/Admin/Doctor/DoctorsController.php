@@ -253,10 +253,11 @@ class DoctorsController extends Controller
         $request->request->add(["birth_date" => Carbon::parse($date_clean)->format("Y-m-d h:i:s")]);
 
         // $request->request->add(["birth_date" => Carbon::parse($request->birth_date, 'GMT')->format("Y-m-d h:i:s")]);
+        /*
         $cachedRecord = Redis::get('profile_doctor_#'.$id);
         if(isset($cachedRecord)) {
             Redis::del('profile_doctor_#'.$id);
-        }
+        }*/
         $user->update($request->all());
 
         if($request->role_id != $user->roles()->first()->id){
@@ -288,8 +289,20 @@ class DoctorsController extends Controller
         //     }
         // }
 
+        $this->updateAttentionHours($request, $id);
 
+        return response()->json([
+            "message" => 200
+        ]);
 
+    }
+
+    public function updateAttentionHours(Request $request, string $id)
+    {
+        $this->authorize('updateDoctor',Doctor::class);
+        $schedule_hours = json_decode($request->schedule_hours,1);
+
+        $user = User::findOrFail($id);
 
         // VAMOS A COMPROBAR SI TODO SIGUE IGUAL O SI SE HA BORRADO ALGUN DIA
         foreach ($user->schedule_days as $key => $schedule_day) {
@@ -391,6 +404,7 @@ class DoctorsController extends Controller
         ]);
 
     }
+
 
     /**
      * Remove the specified resource from storage.

@@ -52,6 +52,7 @@ class StaffsController extends Controller
     {
         $this->authorize('create',User::class);
         $users_is_valid = User::where("email",$request->email)->first();
+        $users_carnet = User::where("carnet",$request->carnet)->first();
 
         if($users_is_valid){
             return response()->json([
@@ -60,10 +61,18 @@ class StaffsController extends Controller
             ]);
         }
 
+        if($users_carnet){
+            return response()->json([
+                "message" => 403,
+                "message_text" => "EL USUARIO CON ESTE CARNET YA EXISTE"
+            ]);
+        }
+
+        /*
         if($request->hasFile("imagen")){
             $path = Storage::putFile("staffs",$request->file("imagen"));
             $request->request->add(["avatar" => $path]);
-        }
+        }*/
 
         if($request->password){
             $request->request->add(["password" => bcrypt($request->password)]);
@@ -93,7 +102,7 @@ class StaffsController extends Controller
         $user = User::findOrFail($id);
 
         return response()->json([
-            "user" => UserResource::make($user), 
+            "user" => UserResource::make($user),
         ]);
     }
 
@@ -109,6 +118,18 @@ class StaffsController extends Controller
             return response()->json([
                 "message" => 403,
                 "message_text" => "EL USUARIO CON ESTE EMAIL YA EXISTE"
+            ]);
+        }
+
+        // Validar que el carnet no esté en uso por otro usuario
+        $users_carnet = User::where("id", "<>", $id)
+            ->where("carnet", $request->carnet)
+            ->first();
+
+        if ($users_carnet) {
+            return response()->json([
+                "message" => 403,
+                "message_text" => "EL USUARIO CON ESTE CARNET YA EXISTE"
             ]);
         }
 
@@ -137,7 +158,7 @@ class StaffsController extends Controller
         if($request->role_id && $request->role_id != $user->roles()->first()->id){
             $role_old = Role::findOrFail($user->roles()->first()->id);
             $user->removeRole($role_old);
-    
+
             $role_new = Role::findOrFail($request->role_id);
             $user->assignRole($role_new);
         }

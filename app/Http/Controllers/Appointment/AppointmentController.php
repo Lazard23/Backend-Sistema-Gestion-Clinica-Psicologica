@@ -21,6 +21,7 @@ use App\Models\Doctor\DoctorScheduleDay;
 use App\Models\Doctor\DoctorScheduleJoinHour;
 use App\Http\Resources\Appointment\AppointmentResource;
 use App\Http\Resources\Appointment\AppointmentCollection;
+use App\Http\Resources\User\UserResource;
 
 use function PHPSTORM_META\map;
 
@@ -296,7 +297,7 @@ class AppointmentController extends Controller
             foreach ($subjects as $subject) {
                 SubjectUser::create([
                     'group_id' => $groupId,
-                    'user_id' => auth()->id(), // paciente/estudiante
+                    'user_id' => $request->patient_id, // paciente/estudiante
                     'subject_id' => $subject['id'],
                 ]);
             }
@@ -404,11 +405,11 @@ class AppointmentController extends Controller
         ]);
     }
 
-    public function viewSubjects(string $user_id)
+    public function viewSubjects(string $carnet)
     {
         $this->authorize('create', Appointment::class);
 
-        $user = User::find($user_id);
+        $user = User::where('carnet', strtolower(trim($carnet)))->firstOrFail();
 
         // Verificar si el usuario existe y tiene el rol correcto
         if (!$user || !$user->hasRole('Estudiante')) {
@@ -418,10 +419,10 @@ class AppointmentController extends Controller
         }
 
         // Obtener el último group_id del estudiante
-        $lastGroupId = SubjectUser::where('user_id', $user_id)->max('group_id');
+        $lastGroupId = SubjectUser::where('user_id', $user->id)->max('group_id');
 
             // Obtener las materias del último group_id usando relaciones
-        $subjectUsers = SubjectUser::where('user_id', $user_id)
+        $subjectUsers = SubjectUser::where('user_id', $user->id)
             ->where('group_id', $lastGroupId)
             ->with('subject:id,name,code,degree_programs_id') // incluir el campo extra
             ->get();
@@ -444,7 +445,7 @@ class AppointmentController extends Controller
 
         return response()->json([
             "subjects" => $subjects,
-            "user" => $user->only(['name', 'surname']),
+            "user" => UserResource::make($user),
         ]);
     }
 

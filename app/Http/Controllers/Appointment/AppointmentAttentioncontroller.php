@@ -46,6 +46,12 @@ class AppointmentAttentioncontroller extends Controller
                 "date_attention" => now()
             ]);
         }
+
+        // Actualizar el estado de la cita siempre
+        $appointment->update([
+                "status" => 2
+            ]);
+
         return response()->json([
             "message" => 200,
         ]);

@@ -23,9 +23,10 @@ class DoctorPolicy
      */
     public function viewDoctor(User $user, User $model= null): bool
     {
-        if($user->can('edit_doctor')){
+        if($user->can('edit_doctor') || $user->can('medical_attention_hours')){
             return true;
         }
+
         return false;
     }
 
@@ -36,7 +37,7 @@ class DoctorPolicy
         }
         return false;
     }
-    
+
     /**
      * Determine whether the user can create models.
      */
@@ -53,9 +54,10 @@ class DoctorPolicy
      */
     public function updateDoctor(User $user, User $model= null): bool
     {
-        if($user->can('edit_doctor')){
+        if($user->can('edit_doctor') || $user->can('medical_attention_hours')){
             return true;
         }
+
         return false;
     }
 

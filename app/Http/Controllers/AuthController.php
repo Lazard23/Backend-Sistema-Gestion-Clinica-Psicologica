@@ -191,12 +191,15 @@ class AuthController extends Controller
             'token_type'   => 'bearer',
             'expires_in'   => auth('api')->factory()->getTTL() * 60,
             "user" => [
-                "id"          => auth('api')->user()->id,
-                "name"        => auth('api')->user()->name,
-                "surname"     => auth('api')->user()->surname,
-                "email"       => auth('api')->user()->email,
-                "roles"       => auth('api')->user()->getRoleNames(),
+                "id" => auth('api')->user()->id,
+                "name" => auth('api')->user()->name,
+                "surname" => auth('api')->user()->surname,
+                // "avatar" => auth('api')->user()->avartar,
+                "email"=> auth('api')->user()->email,
+                "carnet"=> auth('api')->user()->carnet,
+                "roles" => auth('api')->user()->getRoleNames(),
                 "permissions" => $permissions,
+                "is_2fa_enabled" => auth('api')->user()->is_2fa_enabled,
             ],
         ]);
     }

@@ -58,6 +58,7 @@ Route::group([
     Route::get("doctors/profile/{id}",[DoctorsController::class,"profile"]);
     Route::get("doctors/config",[DoctorsController::class,"config"]);
     Route::post("doctors/{id}",[DoctorsController::class,"update"]);
+    Route::post("doctors/attention-hours/{id}",[DoctorsController::class,"updateAttentionHours"]);
     Route::resource("doctors",DoctorsController::class);
     //
     Route::get("doctors/rooms/view",[DoctorsController::class,"viewRooms"]);
@@ -79,7 +80,7 @@ Route::group([
     Route::get("appointmet/patient/{patient_id}",[AppointmentController::class,"viewAppointmentByPatientId"]);
 
     Route::get('subjects/degree-program/{degree_program_id}', [AppointmentController::class, 'viewSubjectsByDegreeProgram']);
-    Route::get('subjects/{user_id}', [AppointmentController::class, 'viewSubjects']);
+    Route::get('subjects/{carnet}', [AppointmentController::class, 'viewSubjects']);
 
     Route::resource("appointmet-attention",AppointmentAttentioncontroller::class);
 
