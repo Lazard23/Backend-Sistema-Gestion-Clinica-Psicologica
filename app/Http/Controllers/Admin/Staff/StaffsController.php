@@ -121,6 +121,18 @@ class StaffsController extends Controller
             ]);
         }
 
+        // Validar que el carnet no esté en uso por otro usuario
+        $users_carnet = User::where("id", "<>", $id)
+            ->where("carnet", $request->carnet)
+            ->first();
+
+        if ($users_carnet) {
+            return response()->json([
+                "message" => 403,
+                "message_text" => "EL USUARIO CON ESTE CARNET YA EXISTE"
+            ]);
+        }
+
         $user = User::findOrFail($id);
 
         if($request->hasFile("imagen")){
