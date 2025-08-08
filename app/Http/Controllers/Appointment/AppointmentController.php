@@ -202,10 +202,10 @@ class AppointmentController extends Controller
 
                 return [
                     "id" => $appointment->id,
-                    "title" => "CITA MEDICA - ".($isDoctorOrSuper
+                    "title" => ($isDoctorOrSuper
                         ? $appointment->patient->name . ' ' . $appointment->patient->surname
                         : $appointment->doctor->name . ' ' . $appointment->doctor->surname
-                    ) . " - " . $appointment->specialitie->name,
+                    ),
                     "start" => Carbon::parse($appointment->date_appointment)->format("Y-m-d")."T".$appointment->doctor_schedule_join_hour->doctor_schedule_hour->hour_start,
                     "end" => Carbon::parse($appointment->date_appointment)->format("Y-m-d")."T".$appointment->doctor_schedule_join_hour->doctor_schedule_hour->hour_end,
 
