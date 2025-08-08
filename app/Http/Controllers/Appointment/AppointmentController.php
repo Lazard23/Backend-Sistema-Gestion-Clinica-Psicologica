@@ -360,12 +360,21 @@ class AppointmentController extends Controller
     public function destroy(string $id)
     {
         $appointment = Appointment::findOrFail($id);
-        $this->authorize('delete',$appointment);
-        $appointment->delete();
-       return response()->json([
-        "message" => 200,
-       ]);
+        $this->authorize('delete', $appointment);
+
+        // Cambiamos el status (por ejemplo, 3 = Cancelada)
+        $appointment->status = 0; // o el valor que quieras para "eliminada/cancelada"
+        $appointment->deleted_at = now(); // fecha de "eliminación" manual
+
+        $appointment->save();
+
+        return response()->json([
+            "message" => "Cita cancelada correctamente",
+            "status" => $appointment->status,
+            "deleted_at" => $appointment->deleted_at
+        ]);
     }
+
 
     public function viewFaculties()
     {
