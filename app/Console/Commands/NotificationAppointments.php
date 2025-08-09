@@ -28,7 +28,7 @@ class NotificationAppointments extends Command
      * Execute the console command.
      */
     public function handle()
-    { 
+    {
         //
         date_default_timezone_set("America/El_Salvador");
         //$simulet_hour_number = date("2025-08-08 22:30:00");//strtotime(date("2023-10-24 09:35:35"));
@@ -64,9 +64,9 @@ class NotificationAppointments extends Command
             }
             //$appointment->update(["cron_state" => 2]);
         }
-        dd($users);
+        //dd($users);
         foreach ($users as $key => $user) {
             Mail::to($user["email"])->send(new NotificationAppoint($user));
-        }       
+        }
     }
 }

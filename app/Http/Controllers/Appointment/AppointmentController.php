@@ -40,8 +40,10 @@ class AppointmentController extends Controller
         $date = $request->date;
         $user = auth("api")->user();
 
-        $appointments = Appointment::filterAdvance($specialitie_id,$name_doctor,$name_patient,$date,$user)->orderBy("id","desc")
-                        ->paginate(20);
+        $appointments = Appointment::with(['patient', 'doctor'])
+            ->filterAdvance($specialitie_id, $name_doctor, $name_patient, $date, $user)
+            ->orderBy("id", "desc")
+            ->paginate(20);
 
         return response()->json([
             "total" => $appointments->total(),
