@@ -202,10 +202,10 @@ class AppointmentController extends Controller
 
                 return [
                     "id" => $appointment->id,
-                    "title" => "CITA MEDICA - ".($isDoctorOrSuper
+                    "title" => ($isDoctorOrSuper
                         ? $appointment->patient->name . ' ' . $appointment->patient->surname
                         : $appointment->doctor->name . ' ' . $appointment->doctor->surname
-                    ) . " - " . $appointment->specialitie->name,
+                    ),
                     "start" => Carbon::parse($appointment->date_appointment)->format("Y-m-d")."T".$appointment->doctor_schedule_join_hour->doctor_schedule_hour->hour_start,
                     "end" => Carbon::parse($appointment->date_appointment)->format("Y-m-d")."T".$appointment->doctor_schedule_join_hour->doctor_schedule_hour->hour_end,
 
@@ -360,12 +360,21 @@ class AppointmentController extends Controller
     public function destroy(string $id)
     {
         $appointment = Appointment::findOrFail($id);
-        $this->authorize('delete',$appointment);
-        $appointment->delete();
-       return response()->json([
-        "message" => 200,
-       ]);
+        $this->authorize('delete', $appointment);
+
+        // Cambiamos el status (por ejemplo, 3 = Cancelada)
+        $appointment->status = 0; // o el valor que quieras para "eliminada/cancelada"
+        $appointment->deleted_at = now(); // fecha de "eliminación" manual
+
+        $appointment->save();
+
+        return response()->json([
+            "message" => "Cita cancelada correctamente",
+            "status" => $appointment->status,
+            "deleted_at" => $appointment->deleted_at
+        ]);
     }
+
 
     public function viewFaculties()
     {

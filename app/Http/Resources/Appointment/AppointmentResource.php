@@ -30,6 +30,7 @@ class AppointmentResource extends JsonResource
                     "full_name" => $this->resource->patient->name . ' ' . $this->resource->patient->surname,
                     "mobile" => $this->resource->patient->mobile,
                     "email" => $this->resource->patient->email,
+                    "carnet" => $this->resource->patient->carnet,
                 ] : NULL,
             "date_appointment" => $this->resource->date_appointment,
             "date_appointment_format" => Carbon::parse($this->resource->date_appointment)->format("Y-m-d"),

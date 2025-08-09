@@ -83,6 +83,11 @@ class User extends Authenticatable implements JWTSubject
         return $this->belongsTo(Specialitie::class);
     }
 
+    public function room()
+    {
+        return $this->hasOne(Room::class, 'user_id');
+    }
+
     public function schedule_days() {
         return $this->hasMany(DoctorScheduleDay::class);
     }
