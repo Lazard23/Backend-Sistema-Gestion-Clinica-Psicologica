@@ -435,7 +435,7 @@ class DoctorsController extends Controller
 
     public function viewRoomById($id)
     {
-        $this->authorize('list_rooms', Doctor::class);
+        $this->authorize('viewRooms', Doctor::class);
 
         $room = Room::with('user:id,id,name,surname,email')->find($id);
 

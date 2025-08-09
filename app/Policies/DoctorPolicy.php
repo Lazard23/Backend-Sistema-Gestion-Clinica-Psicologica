@@ -75,6 +75,15 @@ class DoctorPolicy
         return false;
     }
 
+    public function viewRooms(User $user, User $model= null): bool
+    {
+        if($user->can('list_rooms') || $user->can('edit-own-room') || $user->can('edit_room')){
+            return true;
+        }
+
+        return false;
+    }
+
     public function updateRoom(User $user, User $model= null): bool
     {
         if($user->can('edit_room') || $user->can('edit-own-room')){
