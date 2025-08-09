@@ -18,7 +18,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 class Appointment extends Model
 {
     use HasFactory;
-    use SoftDeletes;
+
     protected $fillable = [
         "doctor_id",
         "patient_id",

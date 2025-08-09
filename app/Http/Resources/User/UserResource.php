@@ -71,6 +71,7 @@ class UserResource extends JsonResource
             ]: NULL,
             "schedule_selecteds" => $HOUR_SCHEDULES,
             "days_name" => $days_name,
+            "room_id" => $this->resource->room ? $this->resource->room->id : null,
         ];
     }
 }
