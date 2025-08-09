@@ -17,7 +17,7 @@ class NotificationAppoint extends Mailable
      * Create a new message instance.
      */
     public $patient;
-    public function __construct($patient)
+    public function __construct($patient) 
     {
        $this->patient = $patient;
     }
@@ -28,7 +28,7 @@ class NotificationAppoint extends Mailable
     public function envelope(): Envelope
     {
         return new Envelope(
-            subject: 'Notification Appointment',
+            subject: 'Notificación de cita',
         );
     }
 
