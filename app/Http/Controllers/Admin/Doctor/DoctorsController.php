@@ -31,15 +31,13 @@ class DoctorsController extends Controller
         $this->authorize('viewAnyDoctor',Doctor::class);
         $search = $request->search;
 
-        $users = User::where(DB::raw("CONCAT(users.name,' ',IFNULL(users.surname,''),' ',users.email)"),"like","%".$search."%")
-                        // "name","like","%".$search."%"
-                        // ->orWhere("surname","like","%".$search."%")
-                        // ->orWhere("email","like","%".$search."%")
-                        ->orderBy("id","desc")
-                        ->whereHas("roles",function($q){
-                            $q->where("name","like","%DOCTOR%");
-                        })
-                        ->get();
+        $users = User::with('room')
+            ->where(DB::raw("CONCAT(users.name,' ',IFNULL(users.surname,''),' ',users.email)"),"like","%".$search."%")
+            ->orderBy("id","desc")
+            ->whereHas("roles",function($q){
+                $q->where("name","like","%DOCTOR%");
+            })
+            ->get();
 
         return response()->json([
             "users" => UserCollection::make($users),
@@ -474,7 +472,7 @@ class DoctorsController extends Controller
 
     public function updateRoom(Request $request, string $id)
     {
-        $this->authorize('edit_room', Doctor::class);
+        $this->authorize('updateRoom', Doctor::class);
 
         // Validar los datos
         $validated = $request->validate([

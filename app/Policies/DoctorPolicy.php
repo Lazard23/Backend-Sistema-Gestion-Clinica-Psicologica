@@ -15,6 +15,9 @@ class DoctorPolicy
         if($user->can('list_doctor')){
             return true;
         }
+        if($user->can('edit_room')){
+            return true;
+        }
         return false;
     }
 
@@ -69,6 +72,15 @@ class DoctorPolicy
         if($user->can('delete_doctor')){
             return true;
         }
+        return false;
+    }
+
+    public function updateRoom(User $user, User $model= null): bool
+    {
+        if($user->can('edit_room') || $user->can('edit-own-room')){
+            return true;
+        }
+
         return false;
     }
 
