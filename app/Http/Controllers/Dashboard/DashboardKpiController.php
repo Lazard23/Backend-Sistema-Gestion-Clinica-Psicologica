@@ -216,12 +216,39 @@ class DashboardKpiController extends Controller
     }
 
     //DASBOARD OF DOCTOR
-    public function dashboard_doctor(Request $request){
+    /*public function dashboard_doctor(Request $request){
 
         
         date_default_timezone_set('America/El_Salvador');
+        $user = auth('api')->user(); // usuario logueado
 
-        $doctor_id = $request->doctor_id;
+        if (!$user) {
+            return response()->json(["message" => "NO AUTENTICADO"], 401);
+        }
+
+        date_default_timezone_set('America/El_Salvador');
+
+        // Validar que sea doctor de psicología (specialitie_id = 1)
+        if ($user->specialitie_id != 1) {
+            return response()->json(['message' => 'No autorizado'], 403);
+        }
+
+        // === Consulta equivalente a tu SQL ===
+        $appointmentsStats = DB::table('appointments as a')
+            ->selectRaw("
+                MONTH(a.date_appointment) AS mes_num,
+                MONTHNAME(a.date_appointment) AS mes_nombre,
+                SUM(CASE WHEN a.status = 1 THEN 1 ELSE 0 END) AS citas_pendientes,
+                SUM(CASE WHEN a.status = 2 THEN 1 ELSE 0 END) AS citas_atendidas
+            ")
+            ->where('a.doctor_id', $user->id)
+            ->whereNull('a.deleted_at')
+            ->whereYear('a.date_appointment', $now->year)
+            ->groupByRaw('mes_num, mes_nombre')
+            ->orderBy('mes_num')
+            ->get();
+
+        /*$doctor_id = $request->doctor_id;
         // MES ACTUAL - APPOINTMENTS
         $now = now();
         $num_appointments_current = DB::table("appointments")->where("deleted_at",NULL)
@@ -335,9 +362,9 @@ class DashboardKpiController extends Controller
                                 ->where("status",1)
                                 ->orderBy("id","desc")
                                 ->take(5)
-                                ->get();
-        return response()->json([
-            "apointments" => AppointmentCollection::make($apointments),
+                                ->get();*/
+        /*return response()->json([
+            /*"apointments" => AppointmentCollection::make($apointments),
             "num_appointments_current" => $num_appointments_current,
             "num_appointments_before" => $num_appointments_before,
             "porcentaje_d" => round($porcentajeD,2),
@@ -356,8 +383,83 @@ class DashboardKpiController extends Controller
             //return the total appointments for the current year 262025
             "totalAppointmentsCurrentYear" => $totalAppointmentsCurrentYear,
             "appointments_by_month" => $totalAppointmentsByMonth,
+            'message' => 'Bienvenido al dashboard del doctor psicología',
+            'user_id' => $user->id,
+            'appointments_stats' => $appointmentsStats,
+        ]);
+    }*/
+
+    // DASHBOARD OF DOCTOR
+    public function dashboard_doctor(Request $request)
+    {
+        $user = auth('api')->user();
+        if (!$user) return response()->json(["message" => "NO AUTENTICADO"], 401);
+
+        if ((int)$user->specialitie_id !== 1) {
+            return response()->json(['message' => 'No autorizado'], 403);
+        }
+
+        $doctor = DB::table('users')->where('id', $user->id)->first();
+        if (!$doctor) return response()->json(['message' => 'No se encontró el perfil del doctor'], 404);
+
+        $year  = (int)($request->input('year')  ?? now()->year);
+        $month = (int)($request->input('month') ?? now()->month);
+
+        // Serie canceladas vs atendidas por mes
+        $appointmentsStats = DB::table('appointments as a')
+            ->selectRaw("
+                MONTH(a.date_appointment)  AS mes_num,
+                DATE_FORMAT(a.date_appointment, '%M') AS mes_nombre,
+                SUM(CASE WHEN a.status = 0 THEN 1 ELSE 0 END) AS citas_canceladas,
+                SUM(CASE WHEN a.status = 2 THEN 1 ELSE 0 END) AS citas_atendidas
+            ")
+            ->where('a.doctor_id', $doctor->id)
+            ->whereYear('a.date_appointment', $year)
+            ->groupByRaw('mes_num, mes_nombre')
+            ->orderBy('mes_num')
+            ->get();
+
+        // --- Citas atendidas por escuela (degree_program) en el MES actual ---
+        // Subconsulta: cuenta citas atendidas por programa del doctor en mes/año
+        $sub = DB::table('appointments as a')
+            ->join('subjects_users as su', function ($join) {
+                $join->on('su.group_id', '=', 'a.group_subjects_id')
+                    ->on('su.user_id',  '=', 'a.patient_id');
+            })
+            ->join('subjects as s', 's.id', '=', 'su.subject_id')
+            ->where('a.status', 2) // atendida
+            ->where('a.doctor_id', $doctor->id)
+            ->whereNull('a.deleted_at')
+            ->whereMonth('a.date_appointment', $month)
+            ->whereYear('a.date_appointment',  $year)
+            ->selectRaw('s.degree_programs_id AS dp_id, COUNT(DISTINCT a.id) AS total_citas_atendidas')
+            ->groupBy('s.degree_programs_id');
+
+        $appointmentsBySchool = DB::table('degree_programs as dp')
+            ->join('faculties as f', 'f.id', '=', 'dp.faculty_id')
+            ->leftJoinSub($sub, 't', function ($join) {
+                $join->on('t.dp_id', '=', 'dp.id');
+            })
+            ->select(
+                'dp.id',
+                'dp.name as escuela',
+                DB::raw('COALESCE(t.total_citas_atendidas, 0) as total_citas_atendidas')
+            )
+            ->orderByDesc('total_citas_atendidas')
+            ->orderBy('dp.name')
+            ->get();
+
+        return response()->json([
+            'message'                     => 'Bienvenido al dashboard del doctor psicología',
+            'user_id'                     => $user->id,
+            'doctor_id'                   => $doctor->id,
+            'year'                        => $year,
+            'month'                       => $month,
+            'appointments_stats'          => $appointmentsStats,
+            'appointments_by_school_month'=> $appointmentsBySchool, 
         ]);
     }
+
 
     public function dashboard_doctor_year(Request $request) {
 

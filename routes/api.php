@@ -91,7 +91,9 @@ Route::group([
     Route::post("dashboard/admin",[DashboardKpiController::class,"dashboard_admin"]);
     Route::post("dashboard/admin-year",[DashboardKpiController::class,"dashboard_admin_year"]);
 
-    Route::post("dashboard/doctor",[DashboardKpiController::class,"dashboard_doctor"]);
+    //Route::get("dashboard/doctor",[DashboardKpiController::class,"dashboard_doctor"]);
+    //Route::post('dashboard/doctor', [DashboardController::class, 'dashboard_doctor']);
+    Route::match(['get','post'], 'dashboard/doctor', [DashboardKpiController::class, 'dashboard_doctor']);
     Route::get("dashboard/config",[DashboardKpiController::class,"config"]);
     Route::post("dashboard/doctor-year",[DashboardKpiController::class,"dashboard_doctor_year"]);
 
