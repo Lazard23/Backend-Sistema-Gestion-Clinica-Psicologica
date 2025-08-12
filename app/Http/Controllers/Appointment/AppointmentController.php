@@ -16,6 +16,7 @@ use App\Models\Patient\Subject;
 use App\Models\Patient\SubjectUser;
 use App\Models\User;
 use \App\Models\Doctor\Room;
+use App\Notifications\AppointmentInternNotification;
 
 use App\Models\Doctor\DoctorScheduleDay;
 use App\Models\Doctor\DoctorScheduleJoinHour;
@@ -315,6 +316,9 @@ class AppointmentController extends Controller
             "user_id" => auth("api")->user()->id,
             "group_subjects_id" => $groupId,
         ]);
+
+        $psicologa = User::find($request->doctor_id);
+        $psicologa->notify(new AppointmentInternNotification($appointment));
 
         return response()->json([
             "message" => 200,

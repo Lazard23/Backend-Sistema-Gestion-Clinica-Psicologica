@@ -97,4 +97,21 @@ Route::group([
 
     // NUEVA RUTA PARA PACIENTE - ESTUDIANTE
     Route::get("dashboard/paciente", [DashboardKpiController::class, "dashboard_paciente"]);
+
+    //notificaciones
+    Route::get('/notificaciones', function () {
+        return response()->json(auth()->user()->notifications);
+    });
+
+    Route::get('/notificaciones/no-leidas', function () {
+        return response()->json(auth()->user()->unreadNotifications);
+    });
+
+    Route::post('/notificaciones/{id}/marcar-leida', function ($id) {
+        $notification = auth()->user()->notifications()->find($id);
+        if ($notification) {
+            $notification->markAsRead();
+        }
+        return response()->json(['status' => 'ok']);
+    });
 });
