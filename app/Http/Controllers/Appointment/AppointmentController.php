@@ -476,4 +476,15 @@ class AppointmentController extends Controller
             "appointments" => AppointmentCollection::make($appointments),
         ]);
     }
+
+    public function editNotificaction(string $notification_id)
+    {
+        $this->authorize('edit_appointment',Appointment::class);
+
+        $notification = auth()->user()->notifications()->find($notification_id);
+        if ($notification) {
+            $notification->markAsRead();
+        }
+        return response()->json(['status' => 'ok']);
+    }
 }

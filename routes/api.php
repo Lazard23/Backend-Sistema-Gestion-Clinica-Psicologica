@@ -107,11 +107,5 @@ Route::group([
         return response()->json(auth()->user()->unreadNotifications);
     });
 
-    Route::post('/notificaciones/{id}/marcar-leida', function ($id) {
-        $notification = auth()->user()->notifications()->find($id);
-        if ($notification) {
-            $notification->markAsRead();
-        }
-        return response()->json(['status' => 'ok']);
-    });
+    Route::put("notification/{notification_id}",[AppointmentController::class,"editNotificaction"]);
 });

@@ -6,6 +6,7 @@ use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
+use App\Models\Appointment\Appointment;
 
 class AppointmentInternNotification extends Notification
 {
@@ -45,10 +46,22 @@ class AppointmentInternNotification extends Notification
 
     public function toDatabase($notifiable)
     {
+        $hourStart = $this->appointment
+            ->doctor_schedule_join_hour
+            ->doctor_schedule_hour
+            ->hour_start;
+
+        $hourEnd = $this->appointment
+            ->doctor_schedule_join_hour
+            ->doctor_schedule_hour
+            ->hour_end;
+
         return [
             'mensaje' => "Se ha agendado una cita para ti con el estudiante {$this->appointment->patient->name}.",
             'fecha'   => $this->appointment->date_appointment,
-            'hora'    => \Carbon\Carbon::parse($this->appointment->date_appointment)->format('H:i'),
+            'hora' => \Carbon\Carbon::parse($hourStart)->format('H:i')
+                    . ' - '
+                    . \Carbon\Carbon::parse($hourEnd)->format('H:i'),
             'cita_id' => $this->appointment->id
         ];
     }
