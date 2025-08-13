@@ -320,6 +320,10 @@ class AppointmentController extends Controller
         $psicologa = User::find($request->doctor_id);
         $psicologa->notify(new AppointmentInternNotification($appointment));
 
+        // Disparar evento con logging
+        \Log::info('Disparando evento AppointmentCreated para doctor_id: ' . $appointment->doctor_id);
+        event(new \App\Events\AppointmentCreated($appointment));
+
         return response()->json([
             "message" => 200,
         ]);
