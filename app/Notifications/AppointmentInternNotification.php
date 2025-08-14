@@ -56,7 +56,7 @@ class AppointmentInternNotification extends Notification
             ->doctor_schedule_hour
             ->hour_end;
 
-        return [
+        $response = [
             'mensaje' => "Se ha agendado una cita para ti con el estudiante {$this->appointment->patient->name}.",
             'fecha'   => $this->appointment->date_appointment,
             'hora' => \Carbon\Carbon::parse($hourStart)->format('H:i')
@@ -64,6 +64,8 @@ class AppointmentInternNotification extends Notification
                     . \Carbon\Carbon::parse($hourEnd)->format('H:i'),
             'cita_id' => $this->appointment->id
         ];
+
+        return $response;
     }
 
     /**

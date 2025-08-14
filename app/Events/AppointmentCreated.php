@@ -9,23 +9,24 @@ use Illuminate\Broadcasting\PrivateChannel;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
 use Illuminate\Foundation\Events\Dispatchable;
 use Illuminate\Queue\SerializesModels;
-use App\Models\Appointment\Appointment;
 
 class AppointmentCreated implements ShouldBroadcast
 {
     use Dispatchable, InteractsWithSockets, SerializesModels;
 
-    public $appointment;
+    public $response;
+    public $doctor_id;
 
-    public function __construct(Appointment $appointment)
+    public function __construct($response, $doctor_id)
     {
-        $this->appointment = $appointment;
+        $this->doctor_id = $doctor_id;
+        $this->response = $response;
     }
 
     public function broadcastOn(): array
     {
         return [
-            new PrivateChannel('App.Models.User.' . $this->appointment->doctor_id)
+            new PrivateChannel('App.Models.User.' . $this->doctor_id)
         ];
     }
 
@@ -37,7 +38,7 @@ class AppointmentCreated implements ShouldBroadcast
     public function broadcastWith(): array
     {
         return [
-            'appointment' => $this->appointment->toArray(),
+            'response' => $this->response,
             'message' => 'Nueva cita creada'
         ];
     }

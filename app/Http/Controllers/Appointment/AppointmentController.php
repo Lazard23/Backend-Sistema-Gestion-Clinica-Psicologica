@@ -318,11 +318,14 @@ class AppointmentController extends Controller
         ]);
 
         $psicologa = User::find($request->doctor_id);
+
         $psicologa->notify(new AppointmentInternNotification($appointment));
 
-        // Disparar evento con logging
-        \Log::info('Disparando evento AppointmentCreated para doctor_id: ' . $appointment->doctor_id);
-        event(new \App\Events\AppointmentCreated($appointment));
+        // Recuperar la última notificación creada para ese usuario
+        $notification = $psicologa->notifications()->latest()->first();
+
+        // Disparar evento usando ese formato
+        event(new \App\Events\AppointmentCreated($notification, $psicologa->id));
 
         return response()->json([
             "message" => 200,
