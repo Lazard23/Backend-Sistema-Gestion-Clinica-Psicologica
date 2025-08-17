@@ -9,7 +9,7 @@
   <div style="max-width:600px; margin:40px auto; background:#ffffff; border-radius:10px; box-shadow:0 4px 10px rgba(0,0,0,0.05); padding:30px; text-align:center;">
       
       <!-- Encabezado -->
-      <h2 style="color:#2c7be5; margin-bottom:10px;">🔒 Verificación en dos pasos</h2>
+      <h2 style="color:#2c7be5; margin-bottom:10px;">Verificación en dos pasos</h2>
       <p style="color:#555; font-size:16px; margin-top:0;">
           Usa el siguiente código para completar tu inicio de sesión.
       </p>
@@ -23,7 +23,7 @@
 
       <!-- Texto de expiración -->
       <p style="color:#777; font-size:14px; margin-bottom:25px;">
-          ⚠️ Este código expirará en <strong>1 minuto</strong>.
+          Este código expirará en <strong>1 minuto</strong>.
       </p>
 
       <!-- Botón opcional -->
