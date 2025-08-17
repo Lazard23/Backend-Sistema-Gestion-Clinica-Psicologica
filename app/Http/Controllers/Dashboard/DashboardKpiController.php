@@ -448,6 +448,93 @@ class DashboardKpiController extends Controller
             ->orderByDesc('total_citas_atendidas')
             ->orderBy('dp.name')
             ->get();
+        
+        /*CITAS POR MODALIDAD */
+        $start = \Carbon\Carbon::create($year, $month, 1)->startOfDay();
+        $end   = (clone $start)->addMonth();
+        
+        $appointmentsByModality = DB::table('modality as m')
+        ->leftJoin('appointments as a', 'a.modality_id', '=', 'm.id')
+        ->selectRaw('
+            m.type AS modalidad,
+            SUM(
+                CASE WHEN a.status = 2
+                    AND a.doctor_id = ?
+                    AND COALESCE(a.date_attention, a.date_appointment) >= ?
+                    AND COALESCE(a.date_attention, a.date_appointment) <  ?
+                THEN 1 ELSE 0 END
+            ) AS total_citas,
+            COUNT(DISTINCT
+                IF(
+                    a.status = 2
+                    AND a.doctor_id = ?
+                    AND COALESCE(a.date_attention, a.date_appointment) >= ?
+                    AND COALESCE(a.date_attention, a.date_appointment) <  ?,
+                    a.patient_id,
+                    NULL
+                )
+            ) AS pacientes_unicos
+        ', [
+            $doctor->id, $start, $end,
+            $doctor->id, $start, $end,
+        ])
+        ->groupBy('m.type')
+        ->orderBy('modalidad')
+        ->get();
+
+        /* --- Citas atendidas por GÉNERO (mes actual) --- */
+        $genderRows = DB::table('appointments as a')
+            ->join('users as p', 'p.id', '=', 'a.patient_id')
+            ->where('a.status', 2) // atendidas
+            ->whereNull('a.deleted_at')
+            ->where('a.doctor_id', $doctor->id)
+            ->whereBetween(DB::raw('COALESCE(a.date_attention, a.date_appointment)'), [$start, $end])
+            ->selectRaw("
+                CASE p.gender
+                    WHEN 1 THEN 'Masculino'
+                    WHEN 2 THEN 'Femenino'
+                    ELSE 'No especificado'
+                END AS genero,
+                COUNT(*)                           AS total_citas,
+                COUNT(DISTINCT a.patient_id)       AS pacientes_unicos
+            ")
+            ->groupBy('p.gender')
+            ->orderBy('genero')
+            ->get();
+
+        // Para tu gráfica actual (usa pacientes únicos)
+        $male   = (int) optional($genderRows->firstWhere('genero', 'Masculino'))->pacientes_unicos ?? 0;
+        $female = (int) optional($genderRows->firstWhere('genero', 'Femenino'))->pacientes_unicos ?? 0;
+
+        $genderStats = [
+            'male'   => $male,
+            'female' => $female,
+        ];
+
+        // Frecuencia por mes (año actual/seleccionado) para este doctor
+        $appointmentsFrequencyYear = DB::select("
+            WITH RECURSIVE meses AS (
+                SELECT MAKEDATE(?, 1) AS primer_dia            -- 1 de enero del año
+                UNION ALL
+                SELECT DATE_ADD(primer_dia, INTERVAL 1 MONTH)
+                FROM meses
+                WHERE primer_dia < DATE_ADD(MAKEDATE(?, 1), INTERVAL 1 YEAR)
+            )
+            SELECT
+                MONTH(m.primer_dia)                       AS mes_num,
+                DATE_FORMAT(m.primer_dia, '%b')           AS mes_abrev,
+                COUNT(a.id)                                AS total_citas,
+                SUM(a.status = 2)                          AS citas_atendidas,
+                SUM(a.status = 1)                          AS citas_pendientes
+            FROM meses m
+            LEFT JOIN appointments a
+                ON a.deleted_at IS NULL
+            AND a.doctor_id = ?
+            AND COALESCE(a.date_attention, a.date_appointment) >= m.primer_dia
+            AND COALESCE(a.date_attention, a.date_appointment) <  DATE_ADD(m.primer_dia, INTERVAL 1 MONTH)
+            GROUP BY mes_num, mes_abrev
+            ORDER BY mes_num
+        ", [$year, $year, $doctor->id]);
 
         return response()->json([
             'message'                     => 'Bienvenido al dashboard del doctor psicología',
@@ -457,6 +544,10 @@ class DashboardKpiController extends Controller
             'month'                       => $month,
             'appointments_stats'          => $appointmentsStats,
             'appointments_by_school_month'=> $appointmentsBySchool, 
+            'appointments_by_modality_month'=> $appointmentsByModality,
+            'gender_stats'                  => $genderStats,       //male, female} (pacientes únicos)
+            'gender_stats_detail'           => $genderRows,  
+            'appointments_frequency_year'     => $appointmentsFrequencyYear,
         ]);
     }
 
