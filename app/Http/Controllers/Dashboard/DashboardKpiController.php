@@ -38,10 +38,18 @@ class DashboardKpiController extends Controller
         // MES ACTUAL - APPOINTMENTS
 
         $now = now();
-        $num_appointments_current = DB::table("appointments")->where("deleted_at",NULL)
+        /*$num_appointments_current = DB::table("appointments")->where("deleted_at",NULL)
                             ->whereYear("date_appointment",$now->format("Y"))
                             ->whereMonth("date_appointment",$now->format("m"))
-                            ->count();
+                            ->count();*/
+        $num_appointments_current = DB::table('appointments as a')
+            ->where('a.status', 2)
+            ->whereNull('a.deleted_at')
+            ->whereBetween(DB::raw('COALESCE(a.date_attention, a.date_appointment)'), [
+                $now->copy()->startOfMonth(),
+                $now->copy()->startOfMonth()->addMonth()
+            ])
+            ->count();
 
         // Nueva consulta para estadísticas por género
         $genderStats = DB::table('users as u')
@@ -126,7 +134,7 @@ class DashboardKpiController extends Controller
             ->orderByRaw("mes ASC")
             ->get();
         
-        // Total de citas del mes actual agrupadas por facultad
+        /* Total de citas del mes actual agrupadas por facultad
         $appointmentsByFaculty = DB::table('appointments as a')
             ->join('subjects_users as su', 'su.group_id', '=', 'a.group_subjects_id')
             ->join('subjects as s', 's.id', '=', 'su.subject_id')
@@ -141,7 +149,35 @@ class DashboardKpiController extends Controller
             )
             ->groupBy('f.name')
             ->orderByDesc('total_citas')
+            ->get();*/
+
+        // Por escuela de la facultad (MES/AÑO ACTUAL)
+        $start = now()->startOfMonth();
+        $end   = (clone $start)->addMonth();
+
+        // Subconsulta: citas únicas (a.id) con su escuela
+        $sub = DB::table('degree_programs as dp')
+            ->join('faculties as f', 'f.id', '=', 'dp.faculty_id') // opcional si solo tienes una facultad
+            ->leftJoin('subjects as s', 's.degree_programs_id', '=', 'dp.id')
+            ->leftJoin('subjects_users as su', 'su.subject_id', '=', 's.id')
+            ->leftJoin('appointments as a', function ($join) {
+                $join->on('a.group_subjects_id', '=', 'su.group_id')
+                    ->on('a.patient_id',        '=', 'su.user_id');
+            })
+            ->where('a.status', 2) // atendidas
+            ->whereNull('a.deleted_at')
+            ->whereBetween(DB::raw('COALESCE(a.date_attention, a.date_appointment)'), [$start, $end])
+            ->selectRaw('DISTINCT a.id, dp.id as dp_id, dp.name AS escuela');
+
+        // Agregado por escuela (cuenta las citas únicas)
+        $appointmentsBySchool = DB::query()
+            ->fromSub($sub, 'sub')
+            ->selectRaw('dp_id as id, escuela, COUNT(*) AS total_citas_atendidas')
+            ->groupBy('dp_id', 'escuela')
+            ->orderByDesc('total_citas_atendidas')
+            ->orderBy('escuela')
             ->get();
+
 
         return response()->json([
             "num_appointments_current" => $num_appointments_current,
@@ -149,7 +185,10 @@ class DashboardKpiController extends Controller
             "appointments_by_month_real" => $appointmentsByMonth,
             "gender_stats" => $genderData,
             "modality_stats" => $modalityData,
-            "appointments_by_faculty" => $appointmentsByFaculty,
+            //"appointments_by_faculty" => $appointmentsByFaculty,
+            //"appointments_by_school" => $appointmentsBySchool,
+            "appointments_by_faculty" => $appointmentsBySchool,
+            "appointments_by_school"  => $appointmentsBySchool,
         ]);
     }
 

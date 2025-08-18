@@ -26,11 +26,6 @@
           Este código expirará en <strong>1 minuto</strong>.
       </p>
 
-      <!-- Botón opcional -->
-      <a href="#" style="display:inline-block; padding:12px 25px; background:#2c7be5; color:#fff; text-decoration:none; border-radius:6px; font-size:16px; font-weight:bold;">
-          Verificar ahora
-      </a>
-
       <!-- Footer -->
       <p style="margin-top:30px; font-size:12px; color:#aaa;">
           Si no solicitaste este código, puedes ignorar este mensaje.
