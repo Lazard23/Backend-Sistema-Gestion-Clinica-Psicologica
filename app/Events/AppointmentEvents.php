@@ -10,17 +10,19 @@ use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
 use Illuminate\Foundation\Events\Dispatchable;
 use Illuminate\Queue\SerializesModels;
 
-class AppointmentCreated implements ShouldBroadcast
+class AppointmentEvents implements ShouldBroadcast
 {
     use Dispatchable, InteractsWithSockets, SerializesModels;
 
     public $response;
     public $doctor_id;
+    public $type; // 'new', 'update', 'delete'
 
-    public function __construct($response, $doctor_id)
+    public function __construct($response, $doctor_id, $type)
     {
         $this->doctor_id = $doctor_id;
         $this->response = $response;
+        $this->type = $type;
     }
 
     public function broadcastOn(): array
@@ -39,7 +41,7 @@ class AppointmentCreated implements ShouldBroadcast
     {
         return [
             'response' => $this->response,
-            'message' => 'Nueva cita creada'
+            'type' => $this->type,
         ];
     }
 }

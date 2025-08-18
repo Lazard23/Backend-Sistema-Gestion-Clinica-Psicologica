@@ -325,7 +325,7 @@ class AppointmentController extends Controller
         $notification = $psicologa->notifications()->latest()->first();
 
         // Disparar evento usando ese formato
-        event(new \App\Events\AppointmentCreated($notification, $psicologa->id));
+        event(new \App\Events\AppointmentEvents($notification, $psicologa->id, 'new'));
 
         return response()->json([
             "message" => 200,
@@ -486,12 +486,18 @@ class AppointmentController extends Controller
 
     public function editNotificaction(string $notification_id)
     {
-        $this->authorize('edit_appointment',Appointment::class);
+        $this->authorize('edit_appointment', Appointment::class);
 
         $notification = auth()->user()->notifications()->find($notification_id);
         if ($notification) {
             $notification->markAsRead();
+
+            // Aquí obtenemos el usuario dueño de la notificación
+            $userId = $notification->notifiable_id;
+
+            event(new \App\Events\AppointmentEvents($notification, $userId, 'update'));
         }
+
         return response()->json(['status' => 'ok']);
     }
 }
