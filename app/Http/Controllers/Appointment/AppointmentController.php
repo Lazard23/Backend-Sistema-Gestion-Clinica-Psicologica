@@ -16,6 +16,7 @@ use App\Models\Patient\Subject;
 use App\Models\Patient\SubjectUser;
 use App\Models\User;
 use \App\Models\Doctor\Room;
+use App\Notifications\AppointmentInternNotification;
 
 use App\Models\Doctor\DoctorScheduleDay;
 use App\Models\Doctor\DoctorScheduleJoinHour;
@@ -316,6 +317,16 @@ class AppointmentController extends Controller
             "group_subjects_id" => $groupId,
         ]);
 
+        $psicologa = User::find($request->doctor_id);
+
+        $psicologa->notify(new AppointmentInternNotification($appointment));
+
+        // Recuperar la última notificación creada para ese usuario
+        $notification = $psicologa->notifications()->latest()->first();
+
+        // Disparar evento usando ese formato
+        event(new \App\Events\AppointmentEvents($notification, $psicologa->id, 'new'));
+
         return response()->json([
             "message" => 200,
         ]);
@@ -471,5 +482,22 @@ class AppointmentController extends Controller
             "total" => $appointments->total(),
             "appointments" => AppointmentCollection::make($appointments),
         ]);
+    }
+
+    public function editNotificaction(string $notification_id)
+    {
+        $this->authorize('edit_appointment', Appointment::class);
+
+        $notification = auth()->user()->notifications()->find($notification_id);
+        if ($notification) {
+            $notification->markAsRead();
+
+            // Aquí obtenemos el usuario dueño de la notificación
+            $userId = $notification->notifiable_id;
+
+            event(new \App\Events\AppointmentEvents($notification, $userId, 'update'));
+        }
+
+        return response()->json(['status' => 'ok']);
     }
 }

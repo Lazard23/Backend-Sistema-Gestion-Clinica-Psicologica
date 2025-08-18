@@ -99,4 +99,15 @@ Route::group([
 
     // NUEVA RUTA PARA PACIENTE - ESTUDIANTE
     Route::get("dashboard/paciente", [DashboardKpiController::class, "dashboard_paciente"]);
+
+    //notificaciones
+    Route::get('/notificaciones', function () {
+        return response()->json(auth()->user()->notifications);
+    });
+
+    Route::get('/notificaciones/no-leidas', function () {
+        return response()->json(auth()->user()->unreadNotifications);
+    });
+
+    Route::put("notification/{notification_id}",[AppointmentController::class,"editNotificaction"]);
 });

@@ -14,5 +14,6 @@ use Illuminate\Support\Facades\Broadcast;
 */
 
 Broadcast::channel('App.Models.User.{id}', function ($user, $id) {
+    \Log::info("Autenticando canal para usuario {$user->id} contra {$id}");
     return (int) $user->id === (int) $id;
 });
