@@ -31,21 +31,25 @@ class NotificationAppointments extends Command
     {
         //
         date_default_timezone_set("America/El_Salvador");
-        //$simulet_hour_number = date("2025-08-08 22:30:00");//strtotime(date("2023-10-24 09:35:35"));
-        $appointments = Appointment::whereDate("date_appointment", now()->format("Y-m-d")) //now()->format("Y-m-d"))
-                                    ->where("status",1)
-                                    //->where("cron_state",1)
-                                    ->get();
-        $now_time_number = strtotime(now()->format("Y-m-d h:i:s"));//(now()->format("Y-m-d h:i:s"));
+        // Obtenemos la fecha actual (ejemplo: 2025-08-20)
+    $today = Carbon::now()->format("Y-m-d");
+
+    // Obtenemos la hora actual en timestamp
+    $now_time_number = strtotime(Carbon::now()->format("Y-m-d H:i:s"));
+
+    // Consultamos solo las citas de HOY
+    $appointments = Appointment::whereDate("date_appointment", $today)
+                                ->where("status",1)
+                                ->get();
         $users = collect([]);
         foreach ($appointments as $key => $appointment) {
             $hour_start = $appointment->doctor_schedule_join_hour->doctor_schedule_hour->hour_start;
             $hour_end = $appointment->doctor_schedule_join_hour->doctor_schedule_hour->hour_end;
 
             // 2023-10-25 08:30:00 -> 2023-10-25 07:30:00
-            $hour_start = strtotime(Carbon::parse(date("Y-m-d")." ".$hour_start)->subHour());
-            $hour_end = strtotime(Carbon::parse(date("Y-m-d")." ".$hour_end)->subHour());
-            //error_log($hour_start.' ---- '.$hour_end.' ---- '.$simulet_hour_number);
+            $hour_start = strtotime(Carbon::parse($today." ".$hour_start)->subHour());
+            $hour_end = strtotime(Carbon::parse($today." ".$hour_end)->subHour());
+            error_log($hour_start.' ---- '.$hour_end.' ---- '.Carbon::now()->format("Y-m-d H:i:s"));
             if($hour_start <= $now_time_number && $hour_end >= $now_time_number){
                 $users->push([
                     "name" => $appointment->patient->name,
@@ -57,9 +61,10 @@ class NotificationAppointments extends Command
                     "address" => $appointment->patient->address,
                     "carnet" => $appointment->patient->carnet,
                     "specialitie_name" => $appointment->specialitie->name,
-                    //"n_document" => $appointment->patient->n_document,
-                    "hour_start_format" => Carbon::parse(date("Y-m-d")." ".$appointment->doctor_schedule_join_hour->doctor_schedule_hour->hour_start)->format("h:i A"),
-                    "hour_end_format" => Carbon::parse(date("Y-m-d")." ".$appointment->doctor_schedule_join_hour->doctor_schedule_hour->hour_end)->format("h:i A"),
+                    "date" => $appointment->date_appointment, 
+                    "doctor_name" => $appointment->doctor->name . ' ' . $appointment->doctor->surname, 
+                    "hour_start_format" => Carbon::parse($today." ".$appointment->doctor_schedule_join_hour->doctor_schedule_hour->hour_start)->format("h:i A"),
+                    "hour_end_format" => Carbon::parse($today." ".$appointment->doctor_schedule_join_hour->doctor_schedule_hour->hour_end)->format("h:i A"),
                 ]);
             }
             //$appointment->update(["cron_state" => 2]);
