@@ -237,11 +237,7 @@
                                                                         <tr>
                                                                             <td class="img-center p-30 px-15"
                                                                                 style="font-size:0pt; line-height:0pt; text-align:center; padding: 30px; padding-left: 15px; padding-right: 15px;">
-                                                                                <a href="#" target="_blank"><img
-                                                                                        src="../images/logo.png"
-                                                                                        width="112" height="43"
-                                                                                        editable="true" border="0"
-                                                                                        alt="Logo UES" /></a>
+                                                                                <a href="#" target="_blank"><img src="{{ $message->embed(public_path('docs/images/logo.png')) }}" width="70" height="84" alt="Logo UES"></a>
                                                                             </td>
                                                                         </tr>
                                                                     </table>
