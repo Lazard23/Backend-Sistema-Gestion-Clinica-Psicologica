@@ -12,6 +12,8 @@ use App\Http\Controllers\Admin\Doctor\SpecialityController;
 use App\Http\Controllers\Appointment\AppointmentController;
 use App\Http\Controllers\Appointment\AppointmentAttentioncontroller;
 use App\Http\Controllers\Admin\Analytics\Reportes\UsuariosRegistradosController;
+use App\Http\Controllers\Admin\Analytics\Audit\AuditLogController;
+use App\Http\Controllers\Admin\Analytics\Reportes\AppointmentsReportsController;
 
 
 /*
@@ -30,10 +32,7 @@ Route::middleware('auth:sanctum')->get('/user', function (Request $request) {
 });
 
 Route::group([
-
-    // 'middleware' => 'auth:api',
     'prefix' => 'auth',
-    // 'middleware' => ['role:admin','permission:publish articles'],
 ], function ($router) {
     Route::post('/register', [AuthController::class, 'register'])->name('register');
     Route::post('/login', [AuthController::class, 'login'])->name('login');
@@ -45,7 +44,7 @@ Route::group([
 });
 
 Route::group([
-    'middleware' => 'auth:api',
+    'middleware' => ['auth:api'],
 ], function ($router) {
     Route::resource("roles", RolesController::class);
 
@@ -75,7 +74,7 @@ Route::group([
     Route::get("appointmet/patient", [AppointmentController::class, "query_patient"]);
     Route::post("appointmet/filter", [AppointmentController::class, "filter"]);
     Route::post("appointmet/calendar", [AppointmentController::class, "calendar"]);
-    Route::resource("appointmet", AppointmentController::class);
+    Route::resource("appointmet", AppointmentController::class)->middleware(\App\Http\Middleware\AuditLogMiddleware::class);
 
     Route::get('subjects/degree-program/{degree_program_id}', [AppointmentController::class, 'viewSubjectsByDegreeProgram']);
     Route::get('subjects/{user_id}', [AppointmentController::class, 'viewSubjects']);
@@ -93,7 +92,28 @@ Route::group([
     Route::get("dashboard/config", [DashboardKpiController::class, "config"]);
     Route::post("dashboard/doctor-year", [DashboardKpiController::class, "dashboard_doctor_year"]);
 
-});
-// Ruta sin middleware para pruebas
-Route::get('usuarios-registrados', [UsuariosRegistradosController::class, 'index']);
+    // Reports - Appointments
+    Route::get('analytics/reports/appointments', [AppointmentsReportsController::class, 'index']);
+    Route::get('analytics/reports/appointments/summary', [AppointmentsReportsController::class, 'summary']);
+    Route::get('analytics/reports/appointments/confirmed-vs-cancelled', [AppointmentsReportsController::class, 'confirmedVsCancelled']);
+    Route::get('analytics/reports/appointments/productivity/by-doctor', [AppointmentsReportsController::class, 'productivityByDoctor']);
+    Route::get('analytics/reports/appointments/income/by-month', [AppointmentsReportsController::class, 'incomeByMonth']);
+    Route::get('analytics/reports/appointments/by-modality', [AppointmentsReportsController::class, 'byModality']);
+    Route::get('analytics/reports/appointments/by-hour', [AppointmentsReportsController::class, 'byHour']);
 
+});
+// Ruta de usuarios registrados (ahora protegida)
+
+// Auditoría (solo lectura de logs) - protegida con auth:api
+Route::group([
+    'middleware' => ['auth:api'],
+], function () {
+    Route::get('analytics/audit', [AuditLogController::class, 'index']);
+    Route::get('analytics/audit/export/csv', [AuditLogController::class, 'exportCsv']);
+    Route::get('analytics/audit/export/xls', [AuditLogController::class, 'exportXls']);
+    // Users management (inactivate/restore)
+    Route::delete('users/{id}', [UsuariosRegistradosController::class, 'inactivate']);
+    Route::patch('users/{id}/restore', [UsuariosRegistradosController::class, 'restore']);
+    // Usuarios registrados (listado) — accesible solo para Super-Admin
+    Route::get('usuarios-registrados', [UsuariosRegistradosController::class, 'index'])->middleware('role:Super-Admin');
+});

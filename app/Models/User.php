@@ -89,4 +89,9 @@ class User extends Authenticatable implements JWTSubject
         return $this->hasMany(DoctorScheduleDay::class);
     }
 
+    public function auditLogs()
+    {
+        return $this->hasMany(AuditLog::class, 'actor_id');
+    }
+
 }
