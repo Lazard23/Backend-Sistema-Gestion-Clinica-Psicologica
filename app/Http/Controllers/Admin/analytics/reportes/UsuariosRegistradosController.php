@@ -14,7 +14,9 @@ class UsuariosRegistradosController extends Controller
         $perPage = max(1, min($perPage, 100));
         $page = (int) $request->input('page', 1);
 
-        $q = User::select('id', 'name', 'surname', 'email', 'email_verified_at', 'birth_date', 'gender', 'address', 'created_at')
+        // Incluir usuarios inactivos (soft-deleted) y exponer deleted_at para la UI
+        $q = User::withTrashed()
+            ->select('id', 'name', 'surname', 'email', 'email_verified_at', 'birth_date', 'gender', 'address', 'created_at', 'deleted_at')
             ->with(['roles:id,name'])
             ->orderBy('created_at', 'desc');
 
