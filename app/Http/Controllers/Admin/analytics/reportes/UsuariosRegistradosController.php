@@ -63,8 +63,9 @@ class UsuariosRegistradosController extends Controller
 
     public function inactivate($id)
     {
-        $this->authorize('delete', User::class);
         $u = User::findOrFail($id);
+        // Autorizar contra el modelo objetivo para permitir reglas de Policy por-usuario
+        $this->authorize('delete', $u);
         $u->delete();
         return response()->json(['message' => 200]);
     }

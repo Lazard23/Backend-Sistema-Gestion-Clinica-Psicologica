@@ -19,6 +19,8 @@ class User extends Authenticatable implements JWTSubject
     use HasApiTokens, HasFactory, Notifiable;
     use HasRoles;
     use SoftDeletes;
+    // Asegura que Spatie use el guard 'api' para roles/permisos
+    protected $guard_name = 'api';
     /**
      * The attributes that are mass assignable.
      *
