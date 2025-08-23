@@ -111,9 +111,12 @@ Route::group([
     Route::get('analytics/audit', [AuditLogController::class, 'index']);
     Route::get('analytics/audit/export/csv', [AuditLogController::class, 'exportCsv']);
     Route::get('analytics/audit/export/xls', [AuditLogController::class, 'exportXls']);
+    Route::get('analytics/audit/export/xlsx', [AuditLogController::class, 'exportXlsx']);
     // Users management (inactivate/restore)
     Route::delete('users/{id}', [UsuariosRegistradosController::class, 'inactivate']);
     Route::patch('users/{id}/restore', [UsuariosRegistradosController::class, 'restore']);
     // Usuarios registrados (listado) — accesible solo para Super-Admin
     Route::get('usuarios-registrados', [UsuariosRegistradosController::class, 'index'])->middleware('role:Super-Admin');
+    Route::get('usuarios-registrados/export/csv', [UsuariosRegistradosController::class, 'exportCsv'])->middleware('role:Super-Admin');
+    Route::get('usuarios-registrados/export/xlsx', [UsuariosRegistradosController::class, 'exportXlsx'])->middleware('role:Super-Admin');
 });

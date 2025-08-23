@@ -74,10 +74,21 @@ class AuditLogController extends Controller
         $minIdForDefault = $maxId ? max(0, $maxId - $defaultLimit) : null;
         $windowed = !$fromProvided && !$toProvided && !$actorIdProvided && !$actorEmailProvided && !$beforeIdProvided && !$afterIdProvided;
 
-        // Contadores de errores sobre el conjunto filtrado completo (sin ventana)
-        $success2xx = (clone $queryFull)->whereBetween('status_code', [200, 299])->count();
-        $errors4xx = (clone $queryFull)->whereBetween('status_code', [400, 499])->count();
-        $errors5xx = (clone $queryFull)->whereBetween('status_code', [500, 599])->count();
+        // Evitar conteos pesados si solo hay filtros ligeros con ventana por defecto
+        $methodProvided = (bool) $request->input('method');
+        $statusProvided = (bool) $request->input('status');
+        $typeProvided = (bool) $request->input('type');
+        $qProvided = (bool) $request->input('q');
+        $avoidHeavyCounts = $windowed && ($methodProvided || $statusProvided || $typeProvided || $qProvided);
+
+        if ($avoidHeavyCounts) {
+            $success2xx = $errors4xx = $errors5xx = null;
+        } else {
+            // Contadores de errores sobre el conjunto filtrado completo (sin ventana)
+            $success2xx = (clone $queryFull)->whereBetween('status_code', [200, 299])->count();
+            $errors4xx = (clone $queryFull)->whereBetween('status_code', [400, 499])->count();
+            $errors5xx = (clone $queryFull)->whereBetween('status_code', [500, 599])->count();
+        }
 
         $paginator = $query->paginate($perPage)->appends($request->query());
 
@@ -97,10 +108,11 @@ class AuditLogController extends Controller
             'data' => $items,
             'meta' => [
                 'total' => $paginator->total(),
-                'total_filtered' => (clone $queryFull)->count(),
+                // Evitar conteo total filtrado completo si hay riesgo de escaneo costoso
+                'total_filtered' => $avoidHeavyCounts ? null : (clone $queryFull)->count(),
                 'page' => $paginator->currentPage(),
                 'per_page' => $paginator->perPage(),
-                'status_counts' => [ '2xx' => $success2xx, '4xx' => $errors4xx, '5xx' => $errors5xx ],
+                'status_counts' => ($avoidHeavyCounts ? null : [ '2xx' => $success2xx, '4xx' => $errors4xx, '5xx' => $errors5xx ]),
                 'windowed' => (bool) $windowed,
                 'default_limit' => $defaultLimit,
                 'anchors' => [
@@ -110,6 +122,78 @@ class AuditLogController extends Controller
             ],
         ]);
 
+    }
+
+    /**
+     * Exporta un archivo Excel XLSX usando PhpSpreadsheet.
+     * Requiere dependencia: phpoffice/phpspreadsheet.
+     */
+    public function exportXlsx(Request $request): StreamedResponse
+    {
+        $request->validate([
+            'from' => ['nullable', 'date'],
+            'to' => ['nullable', 'date', 'after_or_equal:from'],
+        ]);
+        // Límite de rango si se proveen fechas
+        if ($request->filled('from') && $request->filled('to')) {
+            $from = Carbon::parse($request->input('from'))->startOfDay();
+            $to = Carbon::parse($request->input('to'))->endOfDay();
+            $maxDays = (int) (env('AUDIT_MAX_RANGE_DAYS', 3));
+            if ($to->gt((clone $from)->addDays($maxDays))) {
+                return response()->json([
+                    'message' => "El rango máximo permitido es de {$maxDays} días. Ajuste las fechas."
+                ], 422);
+            }
+        }
+
+        $query = $this->buildFilteredQuery($request);
+        $filename = 'audit_logs_' . now()->format('Ymd_His') . '.xlsx';
+        $headers = [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'Content-Disposition' => "attachment; filename=\"{$filename}\"",
+        ];
+
+        return response()->streamDownload(function () use ($query) {
+            // Asegúrese de instalar la dependencia: composer require phpoffice/phpspreadsheet
+            $spreadsheet = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
+            $sheet = $spreadsheet->getActiveSheet();
+
+            // Encabezados
+            $headers = ['Fecha', 'Accion', 'Status', 'Usuario', 'Email', 'Ruta', 'Path', 'IP', 'UserAgent', 'Duración(ms)', 'RequestID'];
+            $sheet->fromArray($headers, null, 'A1');
+
+            $rowNum = 2;
+            $query->limit(1000)->chunk(500, function($rows) use ($sheet, &$rowNum) {
+                foreach ($rows as $row) {
+                    $action = $row->event ?: $row->method;
+                    $data = [
+                        optional($row->created_at)->toDateTimeString(),
+                        $action,
+                        $row->status_code,
+                        optional($row->actor)->name,
+                        optional($row->actor)->email,
+                        $row->route,
+                        $row->path,
+                        $row->ip,
+                        $row->user_agent,
+                        $row->duration_ms,
+                        $row->request_id,
+                    ];
+                    $sheet->fromArray($data, null, 'A' . $rowNum);
+                    $rowNum++;
+                }
+            });
+
+            // Autosize columnas
+            foreach (range('A', $sheet->getHighestColumn()) as $col) {
+                $sheet->getColumnDimension($col)->setAutoSize(true);
+            }
+
+            $writer = new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($spreadsheet);
+            $writer->save('php://output');
+            $spreadsheet->disconnectWorksheets();
+            unset($spreadsheet);
+        }, $filename, $headers);
     }
 
     /**
@@ -143,7 +227,7 @@ class AuditLogController extends Controller
         return response()->streamDownload(function () use ($query) {
             $out = fopen('php://output', 'w');
             fputcsv($out, ['Fecha', 'Accion', 'Status', 'Usuario', 'Email', 'Ruta', 'Path', 'IP', 'UserAgent', 'Duración(ms)', 'RequestID']);
-            $query->limit(10000)->chunk(1000, function($rows) use ($out) {
+            $query->limit(1000)->chunk(500, function($rows) use ($out) {
                 foreach ($rows as $row) {
                     $action = $row->event ?: $row->method;
                     fputcsv($out, [
@@ -198,7 +282,7 @@ class AuditLogController extends Controller
             // Separador por tabulaciones para mejor compatibilidad
             $head = ['Fecha', 'Accion', 'Status', 'Usuario', 'Email', 'Ruta', 'Path', 'IP', 'UserAgent', 'Duración(ms)', 'RequestID'];
             fwrite($out, implode("\t", $head) . "\n");
-            $query->limit(10000)->chunk(1000, function($rows) use ($out) {
+            $query->limit(1000)->chunk(500, function($rows) use ($out) {
                 foreach ($rows as $row) {
                     $action = $row->event ?: $row->method;
                     $line = [
