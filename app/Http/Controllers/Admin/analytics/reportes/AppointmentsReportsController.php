@@ -151,6 +151,60 @@ public function productivityByDoctor(Request $request)
     ]);
 }
 
+public function exportModalityXlsx(Request $request): StreamedResponse {
+    $from = $request->input('from') ? date('Y-m-d', strtotime($request->input('from'))) : null;
+    $to = $request->input('to') ? date('Y-m-d', strtotime($request->input('to'))) : null;
+
+    $query = DB::table('appointments as a')->whereNull('a.deleted_at');
+
+    if ($from) {
+        $query->whereDate('date_appointment', '>=', $from);
+    }
+    if ($to) {
+        $query->whereDate('date_appointment', '<=', $to);
+    }
+
+    \Log::info('Consulta SQL Generada:', [$query->toSql(), $query->getBindings()]);
+
+    $rows = $query->leftJoin('modality as m', 'm.id', '=', 'a.modality_id')
+                   ->select(DB::raw("COALESCE(m.type, 'desconocida') as modality"), DB::raw('COUNT(*) as total'))
+                   ->groupBy('modality')
+                   ->get();
+
+    \Log::info('Resultados obtenidos:', [$rows->toArray()]);
+
+    if ($rows->isEmpty()) {
+        return response()->json(['message' => 'No se encontraron datos'], 404);
+    }
+
+    $filename = 'citas_por_modalidad_' . now()->format('Ymd_His') . '.xlsx';
+    $headers = [
+        'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        'Content-Disposition' => "attachment; filename=\"{$filename}\""
+    ];
+
+    return response()->streamDownload(function () use ($rows) {
+        $spreadsheet = new Spreadsheet();
+        $sheet = $spreadsheet->getActiveSheet();
+        $sheet->fromArray(['Modalidad', 'Total'], null, 'A1');
+
+        $rowNum = 2;
+        foreach ($rows as $r) {
+            // Aquí accedemos a las propiedades del objeto
+            $sheet->setCellValue("A{$rowNum}", $r->modality); // Acceso directo
+            $sheet->setCellValue("B{$rowNum}", $r->total); // Acceso directo
+            $rowNum++;
+        }
+
+        foreach (range('A', $sheet->getHighestColumn()) as $col) {
+            $sheet->getColumnDimension($col)->setAutoSize(true);
+        }
+
+        $writer = new Xlsx($spreadsheet);
+        $writer->save('php://output');
+    }, $filename, $headers);
+}
+
 public function exportProductivityXlsx(Request $request): \Symfony\Component\HttpFoundation\StreamedResponse
 {
     $from = $request->input('from');
@@ -381,42 +435,6 @@ public function exportProductivityXlsx(Request $request): \Symfony\Component\Htt
                 'cancelled' => $cancelledByMonth->sum('total'),
             ],
             'by_month' => $by_month,
-        ]);
-    }
-
-    public function incomeByMonth(Request $request)
-    {
-        $from = $request->input('from');
-        $to = $request->input('to');
-        $doctorId = $request->input('doctor_id');
-        $patientId = $request->input('patient_id');
-
-        $specialtyCol = \Schema::hasColumn('appointments', 'specialty_id') ? 'specialty_id'
-            : (\Schema::hasColumn('appointments', 'specialitie_id') ? 'specialitie_id' : null);
-        $specialityId = $request->input('speciality_id');
-
-        $q = DB::table('appointments')
-            ->whereNull('deleted_at');
-
-        if ($from) $q->whereDate('date_appointment', '>=', $from);
-        if ($to) $q->whereDate('date_appointment', '<=', $to);
-        if ($doctorId) $q->where('doctor_id', $doctorId);
-        if ($patientId) $q->where('patient_id', $patientId);
-        if ($specialtyCol && $specialityId) $q->where($specialtyCol, $specialityId);
-
-        $rows = $q->select([
-                DB::raw("DATE_FORMAT(date_appointment, '%Y-%m') as ym"),
-                DB::raw('SUM(COALESCE(amount,0)) as income'),
-                DB::raw('COUNT(*) as total'),
-                DB::raw("SUM(CASE WHEN status = 2 THEN 1 ELSE 0 END) as attended"),
-            ])
-            ->groupBy('ym')
-            ->orderBy('ym')
-            ->get();
-
-        return response()->json([
-            'total_income' => $rows->sum('income'),
-            'by_month' => $rows,
         ]);
     }
 

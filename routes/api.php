@@ -97,7 +97,6 @@ Route::group([
     Route::get('analytics/reports/appointments/summary', [AppointmentsReportsController::class, 'summary']);
     Route::get('analytics/reports/appointments/confirmed-vs-cancelled', [AppointmentsReportsController::class, 'confirmedVsCancelled']);
     Route::get('analytics/reports/appointments/productivity/by-doctor', [AppointmentsReportsController::class, 'productivityByDoctor']);
-    Route::get('analytics/reports/appointments/income/by-month', [AppointmentsReportsController::class, 'incomeByMonth']);
     Route::get('analytics/reports/appointments/by-modality', [AppointmentsReportsController::class, 'byModality']);
     Route::get('analytics/reports/appointments/by-hour', [AppointmentsReportsController::class, 'byHour']);
 
@@ -122,4 +121,5 @@ Route::group([
     Route::get('appointment/productivity/export-xlsx',[AppointmentsReportsController::class, 'exportProductivityXlsx'])->middleware('role:Super-Admin');
     Route::get('appointment/exportSpecialityXlsx', [AppointmentsReportsController::class, 'exportSpecialityXlsx'])->middleware('role:Super-Admin');
     Route::get('appointment/exportFranjaXlsx', [AppointmentsReportsController::class, 'exportFranjaXlsx'])->middleware('role:Super-Admin');
+    Route::get('appointment/modality', [AppointmentsReportsController::class, 'exportModalityXlsx'])->middleware('role:Super-Admin');
 });
