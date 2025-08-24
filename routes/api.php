@@ -122,4 +122,5 @@ Route::group([
     Route::get('appointment/exportSpecialityXlsx', [AppointmentsReportsController::class, 'exportSpecialityXlsx'])->middleware('role:Super-Admin');
     Route::get('appointment/exportFranjaXlsx', [AppointmentsReportsController::class, 'exportFranjaXlsx'])->middleware('role:Super-Admin');
     Route::get('appointment/modality', [AppointmentsReportsController::class, 'exportModalityXlsx'])->middleware('role:Super-Admin');
+    Route::get('appointment/confirmed-cancelled/export-xlsx', [AppointmentsReportsController::class, 'exportConfirmedVsCancelledXlsx'])->middleware('role:Super-Admin');
 });

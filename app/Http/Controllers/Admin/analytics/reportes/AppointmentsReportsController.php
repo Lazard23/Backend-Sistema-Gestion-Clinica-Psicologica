@@ -205,6 +205,98 @@ public function exportModalityXlsx(Request $request): StreamedResponse {
     }, $filename, $headers);
 }
 
+public function exportConfirmedVsCancelledXlsx(Request $request): StreamedResponse {
+    $from = $request->input('from');
+    $to = $request->input('to');
+    $doctorId = $request->input('doctor_id');
+    $patientId = $request->input('patient_id');
+    $specialityId = $request->input('speciality_id');
+
+    $applyCommonFilters = function ($q) use ($from, $to, $doctorId, $patientId, $specialityId) {
+        if ($from) {
+            $q->whereDate('date_appointment', '>=', $from);
+        }
+        if ($to) {
+            $q->whereDate('date_appointment', '<=', $to);
+        }
+        if ($doctorId) {
+            $q->where('doctor_id', $doctorId);
+        }
+        if ($patientId) {
+            $q->where('patient_id', $patientId);
+        }
+        if ($specialityId) {
+            $q->where('specialitie_id', $specialityId);
+        }
+    };
+
+    // Confirmed appointments
+    $confirmedByMonth = DB::table('appointments')
+        ->select([
+            DB::raw("DATE_FORMAT(date_appointment, '%Y-%m') as ym"),
+            DB::raw('COUNT(*) as total'),
+        ])
+        ->whereNull('deleted_at')
+        ->where('status', 2)
+        ->when(true, $applyCommonFilters)
+        ->groupBy('ym')
+        ->orderBy('ym')
+        ->get();
+
+    // Cancelled appointments
+    $cancelledByMonth = DB::table('appointments')
+        ->select([
+            DB::raw("DATE_FORMAT(date_appointment, '%Y-%m') as ym"),
+            DB::raw('COUNT(*) as total'),
+        ])
+        ->whereNotNull('deleted_at')
+        ->when(true, $applyCommonFilters)
+        ->groupBy('ym')
+        ->orderBy('ym')
+        ->get();
+
+    // Merge months
+    $months = collect($confirmedByMonth)->pluck('ym')->merge(collect($cancelledByMonth)->pluck('ym'))->unique()->sort()->values();
+
+    $by_month = $months->map(function ($ym) use ($confirmedByMonth, $cancelledByMonth) {
+        $c = collect($confirmedByMonth)->firstWhere('ym', $ym);
+        $x = collect($cancelledByMonth)->firstWhere('ym', $ym);
+        return [
+            'month' => $ym,
+            'confirmed' => $c->total ?? 0,
+            'cancelled' => $x->total ?? 0,
+        ];
+    });
+
+    // Prepare XLSX
+    $filename = 'confirmadas_vs_canceladas_' . now()->format('Ymd_His') . '.xlsx';
+    $headers = [
+        'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        'Content-Disposition' => "attachment; filename=\"{$filename}\"",
+    ];
+
+    return response()->streamDownload(function () use ($by_month) {
+        $spreadsheet = new Spreadsheet();
+        $sheet = $spreadsheet->getActiveSheet();
+        $sheet->fromArray(['Mes', 'Confirmadas', 'Canceladas'], null, 'A1');
+
+        $rowNum = 2;
+        foreach ($by_month as $r) {
+            $sheet->setCellValue("A{$rowNum}", $r['month']);
+            $sheet->setCellValue("B{$rowNum}", $r['confirmed']);
+            $sheet->setCellValue("C{$rowNum}", $r['cancelled']);
+            $rowNum++;
+        }
+
+        foreach (range('A', $sheet->getHighestColumn()) as $col) {
+            $sheet->getColumnDimension($col)->setAutoSize(true);
+        }
+
+        $writer = new Xlsx($spreadsheet);
+        $writer->save('php://output');
+    }, $filename, $headers);
+}
+
 public function exportProductivityXlsx(Request $request): \Symfony\Component\HttpFoundation\StreamedResponse
 {
     $from = $request->input('from');
