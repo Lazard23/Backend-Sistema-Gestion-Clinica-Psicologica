@@ -6,9 +6,194 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class AppointmentsReportsController extends Controller
 {
+public function exportSpecialityXlsx(Request $request): StreamedResponse {
+        $from = $request->input('from');
+        $to = $request->input('to');
+
+        $query = DB::table('appointments as a')->whereNull('a.deleted_at');
+
+        if ($from) {
+            $query->whereDate('date_appointment', '>=', $from);
+        }
+        if ($to) {
+            $query->whereDate('date_appointment', '<=', $to);
+        }
+
+        \Log::info('Consulta SQL Generada:', [$query->toSql(), $query->getBindings()]);
+        
+        // Unir con especialidades
+        $rows = $query->leftJoin('specialities as s', 's.id', '=', 'a.specialitie_id')
+                       ->select('s.name as speciality', DB::raw('COUNT(*) as total'))
+                       ->groupBy('s.name')
+                       ->get();
+
+        \Log::info('Resultados obtenidos:', [$rows->toArray()]);
+
+        if ($rows->isEmpty()) {
+            return response()->json(['message' => 'No se encontraron datos'], 404);
+        }
+
+        $filename = 'citas_por_especialidad_' . now()->format('Ymd_His') . '.xlsx';
+        $headers = [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'Content-Disposition' => "attachment; filename=\"{$filename}\"",
+        ];
+
+        return response()->streamDownload(function () use ($rows) {
+            $spreadsheet = new Spreadsheet();
+            $sheet = $spreadsheet->getActiveSheet();
+            $sheet->fromArray(['Especialidad', 'Total'], null, 'A1');
+
+            $rowNum = 2;
+            foreach ($rows as $r) {
+                $sheet->setCellValue("A{$rowNum}", $r->speciality);
+                $sheet->setCellValue("B{$rowNum}", $r->total);
+                $rowNum++;
+            }
+
+            foreach (range('A', $sheet->getHighestColumn()) as $col) {
+                $sheet->getColumnDimension($col)->setAutoSize(true);
+            }
+
+            $writer = new Xlsx($spreadsheet);
+            $writer->save('php://output');
+        }, $filename, $headers);
+    }
+
+public function exportFranjaXlsx(Request $request): \Symfony\Component\HttpFoundation\StreamedResponse {
+    $from = $request->input('from');
+    $to = $request->input('to');
+
+    $query = DB::table('appointments as a')->whereNull('a.deleted_at');
+
+    if ($from) {
+        $query->whereDate('date_appointment', '>=', $from);
+    }
+    if ($to) {
+        $query->whereDate('date_appointment', '<=', $to);
+    }
+
+    \Log::info('Consulta SQL Generada:', [$query->toSql(), $query->getBindings()]);
+    $rows = $query->select([
+        DB::raw("LPAD(HOUR(date_appointment), 2, '0') as hour"),
+        DB::raw('COUNT(*) as total'),
+    ])->groupBy('hour')->get();
+
+    \Log::info('Resultados obtenidos:', [$rows->toArray()]);
+
+    if ($rows->isEmpty()) {
+        return response()->json(['message' => 'No se encontraron datos'], 404);
+    }
+
+    $filename = 'citas_por_franja_horaria_' . now()->format('Ymd_His') . '.xlsx';
+    $headers = [
+        'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        'Content-Disposition' => "attachment; filename=\"{$filename}\"",
+    ];
+
+    return response()->streamDownload(function () use ($rows) {
+        $spreadsheet = new Spreadsheet();
+        $sheet = $spreadsheet->getActiveSheet();
+        $sheet->fromArray(['Hora', 'Total'], null, 'A1');
+
+        $rowNum = 2;
+        foreach ($rows as $r) {
+            $sheet->setCellValue("A{$rowNum}", $r->hour);
+            $sheet->setCellValue("B{$rowNum}", $r->total);
+            $rowNum++;
+        }
+
+        foreach (range('A', $sheet->getHighestColumn()) as $col) {
+            $sheet->getColumnDimension($col)->setAutoSize(true);
+        }
+
+        $writer = new Xlsx($spreadsheet);
+        $writer->save('php://output'); // Importante, esto genera el archivo correctamente
+    }, $filename, $headers);
+}
+
+private function baseProductivityByDoctor($from, $to, $limit)
+{
+    $q = DB::table('appointments as a')
+        ->join('users as d', 'd.id', '=', 'a.doctor_id')
+        ->where('a.status', 2)
+        ->whereNull('a.deleted_at');
+
+    if ($from) $q->whereDate('a.date_appointment', '>=', $from);
+    if ($to) $q->whereDate('a.date_appointment', '<=', $to);
+
+    return $q->select([
+            DB::raw("CONCAT(COALESCE(d.name,''),' ',COALESCE(d.surname,'')) as doctor"),
+            DB::raw('COUNT(*) as total_attended'),
+        ])
+        ->groupBy('d.id','d.name','d.surname')
+        ->orderByDesc('total_attended')
+        ->limit($limit);
+}
+
+public function productivityByDoctor(Request $request)
+{
+    $from = $request->input('from');
+    $to = $request->input('to');
+    $limit = (int)($request->input('top', 10));
+
+    $rows = $this->baseProductivityByDoctor($from, $to, $limit)->get();
+
+    return response()->json([
+        'data' => $rows,
+        'total' => $rows->sum('total_attended'),
+    ]);
+}
+
+public function exportProductivityXlsx(Request $request): \Symfony\Component\HttpFoundation\StreamedResponse
+{
+    $from = $request->input('from');
+    $to = $request->input('to');
+    $limit = (int)($request->input('top', 10));
+
+    // normalizar fechas
+    $from = $from ? date('Y-m-d', strtotime($from)) : null;
+    $to   = $to   ? date('Y-m-d', strtotime($to))   : null;
+
+    $rows = $this->baseProductivityByDoctor($from, $to, $limit)->get();
+
+    if ($rows->isEmpty()) {
+        \Log::warning('⚠ ExportProductivityXlsx no encontró datos con filtros:', $request->all());
+    }
+
+    $filename = 'citas_atendidas_por_doctor_' . now()->format('Ymd_His') . '.xlsx';
+    $headers = [
+        'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        'Content-Disposition' => "attachment; filename=\"{$filename}\"",
+    ];
+
+    return response()->streamDownload(function () use ($rows) {
+        $spreadsheet = new Spreadsheet();
+        $sheet = $spreadsheet->getActiveSheet();
+        $sheet->fromArray(['Doctor', 'Atendidas'], null, 'A1');
+
+        $rowNum = 2;
+        foreach ($rows as $r) {
+            $sheet->setCellValue("A{$rowNum}", $r->doctor);
+            $sheet->setCellValue("B{$rowNum}", $r->total_attended);
+            $rowNum++;
+        }
+
+        foreach (range('A', $sheet->getHighestColumn()) as $col) {
+            $sheet->getColumnDimension($col)->setAutoSize(true);
+        }
+
+        $writer = new Xlsx($spreadsheet);
+        $writer->save('php://output');
+    }, $filename, $headers);
+}
+
     public function index(Request $request)
     {
         $query = DB::table('appointments as a')
@@ -123,35 +308,6 @@ class AppointmentsReportsController extends Controller
             'by_date' => $byDate,
             'by_status' => $byStatus,
             'by_speciality' => $bySpeciality,
-        ]);
-    }
-
-    public function productivityByDoctor(Request $request)
-    {
-        $from = $request->input('from');
-        $to = $request->input('to');
-        $limit = (int)($request->input('top', 10));
-
-        $q = DB::table('appointments as a')
-            ->join('users as d', 'd.id', '=', 'a.doctor_id')
-            ->whereNull('a.deleted_at')
-            ->where('a.status', 2); // atendidas
-
-        if ($from) $q->whereDate('a.date_appointment', '>=', $from);
-        if ($to) $q->whereDate('a.date_appointment', '<=', $to);
-
-        $rows = $q->select([
-                DB::raw("CONCAT(COALESCE(d.name,''),' ',COALESCE(d.surname,'')) as doctor"),
-                DB::raw('COUNT(*) as total_attended'),
-            ])
-            ->groupBy('doctor')
-            ->orderByDesc('total_attended')
-            ->limit($limit)
-            ->get();
-
-        return response()->json([
-            'data' => $rows,
-            'total' => $rows->sum('total_attended'),
         ]);
     }
 
@@ -362,56 +518,6 @@ class AppointmentsReportsController extends Controller
         return response()->json([
             'by_hour' => $rows,
             'total' => $rows->sum('total'),
-        ]);
-    }
-
-    public function leadTime(Request $request)
-    {
-        $from = $request->input('from');
-        $to = $request->input('to');
-        $doctorId = $request->input('doctor_id');
-        $patientId = $request->input('patient_id');
-        $specialityId = $request->input('speciality_id');
-
-        $base = DB::table('appointments as a')
-            ->join('appointment_attentions as aa', function($join){
-                $join->on('aa.appointment_id', '=', 'a.id')
-                     ->whereNull('aa.deleted_at');
-            })
-            ->whereNull('a.deleted_at');
-
-        if ($from) $base->whereDate('aa.created_at', '>=', $from);
-        if ($to) $base->whereDate('aa.created_at', '<=', $to);
-        if ($doctorId) $base->where('a.doctor_id', $doctorId);
-        if ($patientId) $base->where('a.patient_id', $patientId);
-        if (\Schema::hasColumn('appointments', 'specialty_id') && $specialityId) {
-            $base->where('a.specialty_id', $specialityId);
-        }
-
-        $overall = (clone $base)
-            ->select([ DB::raw('AVG(TIMESTAMPDIFF(HOUR, a.created_at, aa.created_at)) as avg_hours'), DB::raw('COUNT(*) as cnt') ])
-            ->first();
-
-        $avgHours = (float) ($overall->avg_hours ?? 0);
-        $count = (int) ($overall->cnt ?? 0);
-
-        $byDay = (clone $base)
-            ->select([
-                DB::raw('DATE(aa.created_at) as day'),
-                DB::raw('AVG(TIMESTAMPDIFF(HOUR, a.created_at, aa.created_at)) as avg_hours'),
-                DB::raw('COUNT(*) as total'),
-            ])
-            ->groupBy('day')
-            ->orderBy('day')
-            ->get();
-
-        return response()->json([
-            'overall' => [
-                'avg_hours' => round($avgHours, 2),
-                'avg_days' => round($avgHours / 24, 2),
-                'count' => $count,
-            ],
-            'by_day' => $byDay,
         ]);
     }
 }

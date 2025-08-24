@@ -119,4 +119,7 @@ Route::group([
     Route::get('usuarios-registrados', [UsuariosRegistradosController::class, 'index'])->middleware('role:Super-Admin');
     Route::get('usuarios-registrados/export/csv', [UsuariosRegistradosController::class, 'exportCsv'])->middleware('role:Super-Admin');
     Route::get('usuarios-registrados/export/xlsx', [UsuariosRegistradosController::class, 'exportXlsx'])->middleware('role:Super-Admin');
+    Route::get('appointment/productivity/export-xlsx',[AppointmentsReportsController::class, 'exportProductivityXlsx'])->middleware('role:Super-Admin');
+    Route::get('appointment/exportSpecialityXlsx', [AppointmentsReportsController::class, 'exportSpecialityXlsx'])->middleware('role:Super-Admin');
+    Route::get('appointment/exportFranjaXlsx', [AppointmentsReportsController::class, 'exportFranjaXlsx'])->middleware('role:Super-Admin');
 });
