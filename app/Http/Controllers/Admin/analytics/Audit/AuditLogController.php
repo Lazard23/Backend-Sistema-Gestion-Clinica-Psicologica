@@ -125,79 +125,7 @@ class AuditLogController extends Controller
     }
 
     /**
-     * Exporta un archivo Excel XLSX usando PhpSpreadsheet.
-     * Requiere dependencia: phpoffice/phpspreadsheet.
-     */
-    public function exportXlsx(Request $request): StreamedResponse
-    {
-        $request->validate([
-            'from' => ['nullable', 'date'],
-            'to' => ['nullable', 'date', 'after_or_equal:from'],
-        ]);
-        // Límite de rango si se proveen fechas
-        if ($request->filled('from') && $request->filled('to')) {
-            $from = Carbon::parse($request->input('from'))->startOfDay();
-            $to = Carbon::parse($request->input('to'))->endOfDay();
-            $maxDays = (int) (env('AUDIT_MAX_RANGE_DAYS', 3));
-            if ($to->gt((clone $from)->addDays($maxDays))) {
-                return response()->json([
-                    'message' => "El rango máximo permitido es de {$maxDays} días. Ajuste las fechas."
-                ], 422);
-            }
-        }
-
-        $query = $this->buildFilteredQuery($request);
-        $filename = 'audit_logs_' . now()->format('Ymd_His') . '.xlsx';
-        $headers = [
-            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-            'Content-Disposition' => "attachment; filename=\"{$filename}\"",
-        ];
-
-        return response()->streamDownload(function () use ($query) {
-            // Asegúrese de instalar la dependencia: composer require phpoffice/phpspreadsheet
-            $spreadsheet = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
-            $sheet = $spreadsheet->getActiveSheet();
-
-            // Encabezados
-            $headers = ['Fecha', 'Accion', 'Status', 'Usuario', 'Email', 'Ruta', 'Path', 'IP', 'UserAgent', 'Duración(ms)', 'RequestID'];
-            $sheet->fromArray($headers, null, 'A1');
-
-            $rowNum = 2;
-            $query->limit(1000)->chunk(500, function($rows) use ($sheet, &$rowNum) {
-                foreach ($rows as $row) {
-                    $action = $row->event ?: $row->method;
-                    $data = [
-                        optional($row->created_at)->toDateTimeString(),
-                        $action,
-                        $row->status_code,
-                        optional($row->actor)->name,
-                        optional($row->actor)->email,
-                        $row->route,
-                        $row->path,
-                        $row->ip,
-                        $row->user_agent,
-                        $row->duration_ms,
-                        $row->request_id,
-                    ];
-                    $sheet->fromArray($data, null, 'A' . $rowNum);
-                    $rowNum++;
-                }
-            });
-
-            // Autosize columnas
-            foreach (range('A', $sheet->getHighestColumn()) as $col) {
-                $sheet->getColumnDimension($col)->setAutoSize(true);
-            }
-
-            $writer = new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($spreadsheet);
-            $writer->save('php://output');
-            $spreadsheet->disconnectWorksheets();
-            unset($spreadsheet);
-        }, $filename, $headers);
-    }
-
-    /**
-     * Exporta CSV (hasta 10k filas por stream en chunks de 1000 para memoria).
+     * Exporta CSV (hasta 30k filas por stream en chunks de 1000 para memoria).
      */
     public function exportCsv(Request $request): StreamedResponse
     {
@@ -227,7 +155,7 @@ class AuditLogController extends Controller
         return response()->streamDownload(function () use ($query) {
             $out = fopen('php://output', 'w');
             fputcsv($out, ['Fecha', 'Accion', 'Status', 'Usuario', 'Email', 'Ruta', 'Path', 'IP', 'UserAgent', 'Duración(ms)', 'RequestID']);
-            $query->limit(1000)->chunk(500, function($rows) use ($out) {
+            $query->limit(30000)->chunk(500, function($rows) use ($out) {
                 foreach ($rows as $row) {
                     $action = $row->event ?: $row->method;
                     fputcsv($out, [
@@ -250,62 +178,76 @@ class AuditLogController extends Controller
     }
 
     /**
-     * Exporta un archivo compatible con Excel (texto tabulado con extensión .xls)
-     * para abrilo fácilmente sin advertencias en algunos entornos.
-     */
-    public function exportXls(Request $request): StreamedResponse
-    {
-        $request->validate([
-            'from' => ['nullable', 'date'],
-            'to' => ['nullable', 'date', 'after_or_equal:from'],
-        ]);
-        // Límite de rango si se proveen fechas
-        if ($request->filled('from') && $request->filled('to')) {
-            $from = Carbon::parse($request->input('from'))->startOfDay();
-            $to = Carbon::parse($request->input('to'))->endOfDay();
-            $maxDays = (int) (env('AUDIT_MAX_RANGE_DAYS', 3));
-            if ($to->gt((clone $from)->addDays($maxDays))) {
-                return response()->json([
-                    'message' => "El rango máximo permitido es de {$maxDays} días. Ajuste las fechas."
-                ], 422);
+ * Exporta un archivo Excel XLSX usando PhpSpreadsheet.
+ * Requiere dependencia: phpoffice/phpspreadsheet.
+ */
+public function exportXlsx(Request $request): StreamedResponse
+{
+    $request->validate([
+        'from' => ['nullable', 'date'],
+        'to' => ['nullable', 'date', 'after_or_equal:from'],
+    ]);
+    // Límite de rango si se proveen fechas
+    if ($request->filled('from') && $request->filled('to')) {
+        $from = Carbon::parse($request->input('from'))->startOfDay();
+        $to = Carbon::parse($request->input('to'))->endOfDay();
+        $maxDays = (int) (env('AUDIT_MAX_RANGE_DAYS', 3));
+        if ($to->gt((clone $from)->addDays($maxDays))) {
+            return response()->json([
+                'message' => "El rango máximo permitido es de {$maxDays} días. Ajuste las fechas."
+            ], 422);
+        }
+    }
+
+    $query = $this->buildFilteredQuery($request);
+    $filename = 'audit_logs_' . now()->format('Ymd_His') . '.xlsx';
+    $headers = [
+        'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        'Content-Disposition' => "attachment; filename=\"{$filename}\"",
+    ];
+
+    return response()->streamDownload(function () use ($query) {
+        $spreadsheet = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
+        $sheet = $spreadsheet->getActiveSheet();
+
+        // Encabezados
+        $headers = ['Fecha', 'Accion', 'Status', 'Usuario', 'Email', 'Ruta', 'Path', 'IP', 'UserAgent', 'Duración(ms)', 'RequestID'];
+        $sheet->fromArray($headers, null, 'A1');
+
+        $rowNum = 2;
+        // Limitar a 30,000 registros
+        $query->limit(30000)->chunk(500, function($rows) use ($sheet, &$rowNum) {
+            foreach ($rows as $row) {
+                $action = $row->event ?: $row->method;
+                $data = [
+                    optional($row->created_at)->toDateTimeString(),
+                    $action,
+                    $row->status_code,
+                    optional($row->actor)->name,
+                    optional($row->actor)->email,
+                    $row->route,
+                    $row->path,
+                    $row->ip,
+                    $row->user_agent,
+                    $row->duration_ms,
+                    $row->request_id,
+                ];
+                $sheet->fromArray($data, null, 'A' . $rowNum);
+                $rowNum++;
             }
+        });
+
+        // Autosize columnas
+        foreach (range('A', $sheet->getHighestColumn()) as $col) {
+            $sheet->getColumnDimension($col)->setAutoSize(true);
         }
 
-        $query = $this->buildFilteredQuery($request);
-        $filename = 'audit_logs_' . now()->format('Ymd_His') . '.xls';
-        $headers = [
-            'Content-Type' => 'application/vnd.ms-excel',
-            'Content-Disposition' => "attachment; filename=\"{$filename}\"",
-        ];
-        return response()->streamDownload(function () use ($query) {
-            $out = fopen('php://output', 'w');
-            // Separador por tabulaciones para mejor compatibilidad
-            $head = ['Fecha', 'Accion', 'Status', 'Usuario', 'Email', 'Ruta', 'Path', 'IP', 'UserAgent', 'Duración(ms)', 'RequestID'];
-            fwrite($out, implode("\t", $head) . "\n");
-            $query->limit(1000)->chunk(500, function($rows) use ($out) {
-                foreach ($rows as $row) {
-                    $action = $row->event ?: $row->method;
-                    $line = [
-                        optional($row->created_at)->toDateTimeString(),
-                        $action,
-                        $row->status_code,
-                        optional($row->actor)->name,
-                        optional($row->actor)->email,
-                        $row->route,
-                        $row->path,
-                        $row->ip,
-                        $row->user_agent,
-                        $row->duration_ms,
-                        $row->request_id,
-                    ];
-                    fwrite($out, implode("\t", array_map(function($v){
-                        return str_replace(["\t", "\n", "\r"], ' ', (string) $v);
-                    }, $line)) . "\n");
-                }
-            });
-            fclose($out);
-        }, $filename, $headers);
-    }
+        $writer = new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($spreadsheet);
+        $writer->save('php://output');
+        $spreadsheet->disconnectWorksheets();
+        unset($spreadsheet);
+    }, $filename, $headers);
+}
 
     /**
      * Construye la consulta base aplicando los filtros recibidos.

@@ -63,7 +63,7 @@ class UsuariosRegistradosController extends Controller
     }
 
     /**
-     * Exporta primeros 1000 usuarios (según filtros/orden actual) en CSV.
+     * Exporta primeros 30000 usuarios (según filtros/orden actual) en CSV.
      */
     public function exportCsv(Request $request): StreamedResponse
     {
@@ -96,7 +96,7 @@ class UsuariosRegistradosController extends Controller
         return response()->streamDownload(function () use ($q) {
             $out = fopen('php://output', 'w');
             fputcsv($out, ['#', 'Nombre', 'Apellidos', 'Email', 'Roles', 'Fecha de Registro']);
-            $q->limit(1000)->chunk(500, function ($rows) use ($out) {
+            $q->limit(30000)->chunk(500, function ($rows) use ($out) {
                 foreach ($rows as $u) {
                     $roles = collect($u->roles)->pluck('name')->implode(', ');
                     fputcsv($out, [
@@ -114,65 +114,66 @@ class UsuariosRegistradosController extends Controller
     }
 
     /**
-     * Exporta primeros 1000 usuarios (según filtros/orden actual) en XLSX.
-     * Requiere phpoffice/phpspreadsheet.
-     */
-    public function exportXlsx(Request $request): StreamedResponse
-    {
-        $q = User::withTrashed()
-            ->with(['roles:id,name'])
-            ->select('id', 'name', 'surname', 'email', 'created_at')
-            ->orderBy('created_at', 'desc');
+ * Exporta primeros 30000 usuarios (según filtros/orden actual) en XLSX.
+ * Requiere phpoffice/phpspreadsheet.
+ */
+public function exportXlsx(Request $request): StreamedResponse
+{
+    $q = User::withTrashed()
+        ->with(['roles:id,name'])
+        ->select('id', 'name', 'surname', 'email', 'created_at')
+        ->orderBy('created_at', 'desc');
 
-        if ($request->filled('from')) {
-            $q->whereDate('created_at', '>=', $request->input('from'));
-        }
-        if ($request->filled('to')) {
-            $q->whereDate('created_at', '<=', $request->input('to'));
-        }
-        if ($request->filled('search')) {
-            $search = $request->input('search');
-            $q->where(function ($sub) use ($search) {
-                $sub->where('name', 'like', "%$search%")
-                    ->orWhere('surname', 'like', "%$search%")
-                    ->orWhere('email', 'like', "%$search%");
-            });
-        }
-
-        $filename = 'usuarios_registrados_' . now()->format('Ymd_His') . '.xlsx';
-        $headers = [
-            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-            'Content-Disposition' => "attachment; filename=\"{$filename}\"",
-        ];
-
-        return response()->streamDownload(function () use ($q) {
-            $spreadsheet = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
-            $sheet = $spreadsheet->getActiveSheet();
-            $sheet->fromArray(['#', 'Nombre', 'Apellidos', 'Email', 'Roles', 'Fecha de Registro'], null, 'A1');
-            $rowNum = 2;
-            $q->limit(1000)->chunk(500, function ($rows) use ($sheet, &$rowNum) {
-                foreach ($rows as $u) {
-                    $roles = collect($u->roles)->pluck('name')->implode(', ');
-                    $sheet->fromArray([
-                        $u->id,
-                        $u->name,
-                        $u->surname,
-                        $u->email,
-                        $roles,
-                        optional($u->created_at)->toDateTimeString(),
-                    ], null, 'A' . $rowNum);
-                    $rowNum++;
-                }
-            });
-            foreach (range('A', $sheet->getHighestColumn()) as $col) {
-                $sheet->getColumnDimension($col)->setAutoSize(true);
-            }
-            $writer = new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($spreadsheet);
-            $writer->save('php://output');
-            $spreadsheet->disconnectWorksheets();
-            unset($spreadsheet);
-        }, $filename, $headers);
+    if ($request->filled('from')) {
+        $q->whereDate('created_at', '>=', $request->input('from'));
     }
+    if ($request->filled('to')) {
+        $q->whereDate('created_at', '<=', $request->input('to'));
+    }
+    if ($request->filled('search')) {
+        $search = $request->input('search');
+        $q->where(function ($sub) use ($search) {
+            $sub->where('name', 'like', "%$search%")
+                ->orWhere('surname', 'like', "%$search%")
+                ->orWhere('email', 'like', "%$search%");
+        });
+    }
+
+    $filename = 'usuarios_registrados_' . now()->format('Ymd_His') . '.xlsx';
+    $headers = [
+        'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        'Content-Disposition' => "attachment; filename=\"{$filename}\"",
+    ];
+
+    return response()->streamDownload(function () use ($q) {
+        $spreadsheet = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
+        $sheet = $spreadsheet->getActiveSheet();
+        $sheet->fromArray(['#', 'Nombre', 'Apellidos', 'Email', 'Roles', 'Fecha de Registro'], null, 'A1');
+        $rowNum = 2;
+        // Limitar a 30,000 registros
+        $q->limit(30000)->chunk(500, function ($rows) use ($sheet, &$rowNum) {
+            foreach ($rows as $u) {
+                $roles = collect($u->roles)->pluck('name')->implode(', ');
+                $sheet->fromArray([
+                    $u->id,
+                    $u->name,
+                    $u->surname,
+                    $u->email,
+                    $roles,
+                    optional($u->created_at)->toDateTimeString(),
+                ], null, 'A' . $rowNum);
+                $rowNum++;
+            }
+        });
+        foreach (range('A', $sheet->getHighestColumn()) as $col) {
+            $sheet->getColumnDimension($col)->setAutoSize(true);
+        }
+        $writer = new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($spreadsheet);
+        $writer->save('php://output');
+        $spreadsheet->disconnectWorksheets();
+        unset($spreadsheet);
+    }, $filename, $headers);
+}
 
     public function inactivate($id)
     {
