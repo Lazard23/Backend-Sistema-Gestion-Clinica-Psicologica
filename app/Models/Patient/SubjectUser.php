@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Models\patient;
+namespace App\Models\Patient;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
