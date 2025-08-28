@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -19,6 +20,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        //
+        // Compatibilidad con MySQL/MariaDB antiguos (límite de índice 767 bytes)
+        // Evita errores típicos de "Specified key was too long"
+        Schema::defaultStringLength(191);
     }
 }

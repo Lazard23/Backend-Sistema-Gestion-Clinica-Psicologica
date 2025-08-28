@@ -56,10 +56,27 @@ class UserPolicy
      */
     public function delete(User $user, User $model= null): bool
     {
-        if($user->can('delete_staff')){
+        // Debe tener permiso general
+        if (! $user->can('delete_staff')) {
+            return false;
+        }
+
+        // Si no se pasa modelo (autorización a nivel de clase), permitir por permiso
+        if ($model === null) {
             return true;
         }
-        return false;
+
+        // No permitir que un usuario se inhabilite a sí mismo
+        if ($user->id === $model->id) {
+            return false;
+        }
+
+        // Proteger cuentas Super-Admin: solo otro Super-Admin puede inactivar
+        if (method_exists($model, 'hasRole') && $model->hasRole('Super-Admin') && ! $user->hasRole('Super-Admin')) {
+            return false;
+        }
+
+        return true;
     }
 
     /**
