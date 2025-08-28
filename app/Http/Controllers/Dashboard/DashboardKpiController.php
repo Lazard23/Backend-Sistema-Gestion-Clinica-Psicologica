@@ -38,10 +38,18 @@ class DashboardKpiController extends Controller
         // MES ACTUAL - APPOINTMENTS
 
         $now = now();
-        $num_appointments_current = DB::table("appointments")->where("deleted_at",NULL)
+        /*$num_appointments_current = DB::table("appointments")->where("deleted_at",NULL)
                             ->whereYear("date_appointment",$now->format("Y"))
                             ->whereMonth("date_appointment",$now->format("m"))
-                            ->count();
+                            ->count();*/
+        $num_appointments_current = DB::table('appointments as a')
+            ->where('a.status', 2)
+            ->whereNull('a.deleted_at')
+            ->whereBetween(DB::raw('COALESCE(a.date_attention, a.date_appointment)'), [
+                $now->copy()->startOfMonth(),
+                $now->copy()->startOfMonth()->addMonth()
+            ])
+            ->count();
 
         // Nueva consulta para estadísticas por género
         $genderStats = DB::table('users as u')
@@ -126,7 +134,7 @@ class DashboardKpiController extends Controller
             ->orderByRaw("mes ASC")
             ->get();
         
-        // Total de citas del mes actual agrupadas por facultad
+        /* Total de citas del mes actual agrupadas por facultad
         $appointmentsByFaculty = DB::table('appointments as a')
             ->join('subjects_users as su', 'su.group_id', '=', 'a.group_subjects_id')
             ->join('subjects as s', 's.id', '=', 'su.subject_id')
@@ -141,7 +149,35 @@ class DashboardKpiController extends Controller
             )
             ->groupBy('f.name')
             ->orderByDesc('total_citas')
+            ->get();*/
+
+        // Por escuela de la facultad (MES/AÑO ACTUAL)
+        $start = now()->startOfMonth();
+        $end   = (clone $start)->addMonth();
+
+        // Subconsulta: citas únicas (a.id) con su escuela
+        $sub = DB::table('degree_programs as dp')
+            ->join('faculties as f', 'f.id', '=', 'dp.faculty_id') // opcional si solo tienes una facultad
+            ->leftJoin('subjects as s', 's.degree_programs_id', '=', 'dp.id')
+            ->leftJoin('subjects_users as su', 'su.subject_id', '=', 's.id')
+            ->leftJoin('appointments as a', function ($join) {
+                $join->on('a.group_subjects_id', '=', 'su.group_id')
+                    ->on('a.patient_id',        '=', 'su.user_id');
+            })
+            ->where('a.status', 2) // atendidas
+            ->whereNull('a.deleted_at')
+            ->whereBetween(DB::raw('COALESCE(a.date_attention, a.date_appointment)'), [$start, $end])
+            ->selectRaw('DISTINCT a.id, dp.id as dp_id, dp.name AS escuela');
+
+        // Agregado por escuela (cuenta las citas únicas)
+        $appointmentsBySchool = DB::query()
+            ->fromSub($sub, 'sub')
+            ->selectRaw('dp_id as id, escuela, COUNT(*) AS total_citas_atendidas')
+            ->groupBy('dp_id', 'escuela')
+            ->orderByDesc('total_citas_atendidas')
+            ->orderBy('escuela')
             ->get();
+
 
         return response()->json([
             "num_appointments_current" => $num_appointments_current,
@@ -149,7 +185,10 @@ class DashboardKpiController extends Controller
             "appointments_by_month_real" => $appointmentsByMonth,
             "gender_stats" => $genderData,
             "modality_stats" => $modalityData,
-            "appointments_by_faculty" => $appointmentsByFaculty,
+            //"appointments_by_faculty" => $appointmentsByFaculty,
+            //"appointments_by_school" => $appointmentsBySchool,
+            "appointments_by_faculty" => $appointmentsBySchool,
+            "appointments_by_school"  => $appointmentsBySchool,
         ]);
     }
 
@@ -216,12 +255,39 @@ class DashboardKpiController extends Controller
     }
 
     //DASBOARD OF DOCTOR
-    public function dashboard_doctor(Request $request){
+    /*public function dashboard_doctor(Request $request){
 
         
         date_default_timezone_set('America/El_Salvador');
+        $user = auth('api')->user(); // usuario logueado
 
-        $doctor_id = $request->doctor_id;
+        if (!$user) {
+            return response()->json(["message" => "NO AUTENTICADO"], 401);
+        }
+
+        date_default_timezone_set('America/El_Salvador');
+
+        // Validar que sea doctor de psicología (specialitie_id = 1)
+        if ($user->specialitie_id != 1) {
+            return response()->json(['message' => 'No autorizado'], 403);
+        }
+
+        // === Consulta equivalente a tu SQL ===
+        $appointmentsStats = DB::table('appointments as a')
+            ->selectRaw("
+                MONTH(a.date_appointment) AS mes_num,
+                MONTHNAME(a.date_appointment) AS mes_nombre,
+                SUM(CASE WHEN a.status = 1 THEN 1 ELSE 0 END) AS citas_pendientes,
+                SUM(CASE WHEN a.status = 2 THEN 1 ELSE 0 END) AS citas_atendidas
+            ")
+            ->where('a.doctor_id', $user->id)
+            ->whereNull('a.deleted_at')
+            ->whereYear('a.date_appointment', $now->year)
+            ->groupByRaw('mes_num, mes_nombre')
+            ->orderBy('mes_num')
+            ->get();
+
+        /*$doctor_id = $request->doctor_id;
         // MES ACTUAL - APPOINTMENTS
         $now = now();
         $num_appointments_current = DB::table("appointments")->where("deleted_at",NULL)
@@ -335,9 +401,9 @@ class DashboardKpiController extends Controller
                                 ->where("status",1)
                                 ->orderBy("id","desc")
                                 ->take(5)
-                                ->get();
-        return response()->json([
-            "apointments" => AppointmentCollection::make($apointments),
+                                ->get();*/
+        /*return response()->json([
+            /*"apointments" => AppointmentCollection::make($apointments),
             "num_appointments_current" => $num_appointments_current,
             "num_appointments_before" => $num_appointments_before,
             "porcentaje_d" => round($porcentajeD,2),
@@ -356,8 +422,174 @@ class DashboardKpiController extends Controller
             //return the total appointments for the current year 262025
             "totalAppointmentsCurrentYear" => $totalAppointmentsCurrentYear,
             "appointments_by_month" => $totalAppointmentsByMonth,
+            'message' => 'Bienvenido al dashboard del doctor psicología',
+            'user_id' => $user->id,
+            'appointments_stats' => $appointmentsStats,
+        ]);
+    }*/
+
+    // DASHBOARD OF DOCTOR
+    public function dashboard_doctor(Request $request)
+    {
+        $user = auth('api')->user();
+        if (!$user) return response()->json(["message" => "NO AUTENTICADO"], 401);
+
+        if ((int)$user->specialitie_id !== 1) {
+            return response()->json(['message' => 'No autorizado'], 403);
+        }
+
+        $doctor = DB::table('users')->where('id', $user->id)->first();
+        if (!$doctor) return response()->json(['message' => 'No se encontró el perfil del doctor'], 404);
+
+        $year  = (int)($request->input('year')  ?? now()->year);
+        $month = (int)($request->input('month') ?? now()->month);
+
+        // Serie canceladas vs atendidas por mes
+        $appointmentsStats = DB::table('appointments as a')
+            ->selectRaw("
+                MONTH(a.date_appointment)  AS mes_num,
+                DATE_FORMAT(a.date_appointment, '%M') AS mes_nombre,
+                SUM(CASE WHEN a.status = 0 THEN 1 ELSE 0 END) AS citas_canceladas,
+                SUM(CASE WHEN a.status = 2 THEN 1 ELSE 0 END) AS citas_atendidas
+            ")
+            ->where('a.doctor_id', $doctor->id)
+            ->whereYear('a.date_appointment', $year)
+            ->groupByRaw('mes_num, mes_nombre')
+            ->orderBy('mes_num')
+            ->get();
+
+        // --- Citas atendidas por escuela (degree_program) en el MES actual ---
+        // Subconsulta: cuenta citas atendidas por programa del doctor en mes/año
+        $sub = DB::table('appointments as a')
+            ->join('subjects_users as su', function ($join) {
+                $join->on('su.group_id', '=', 'a.group_subjects_id')
+                    ->on('su.user_id',  '=', 'a.patient_id');
+            })
+            ->join('subjects as s', 's.id', '=', 'su.subject_id')
+            ->where('a.status', 2) // atendida
+            ->where('a.doctor_id', $doctor->id)
+            ->whereNull('a.deleted_at')
+            ->whereMonth('a.date_appointment', $month)
+            ->whereYear('a.date_appointment',  $year)
+            ->selectRaw('s.degree_programs_id AS dp_id, COUNT(DISTINCT a.id) AS total_citas_atendidas')
+            ->groupBy('s.degree_programs_id');
+
+        $appointmentsBySchool = DB::table('degree_programs as dp')
+            ->join('faculties as f', 'f.id', '=', 'dp.faculty_id')
+            ->leftJoinSub($sub, 't', function ($join) {
+                $join->on('t.dp_id', '=', 'dp.id');
+            })
+            ->select(
+                'dp.id',
+                'dp.name as escuela',
+                DB::raw('COALESCE(t.total_citas_atendidas, 0) as total_citas_atendidas')
+            )
+            ->orderByDesc('total_citas_atendidas')
+            ->orderBy('dp.name')
+            ->get();
+        
+        /*CITAS POR MODALIDAD */
+        $start = \Carbon\Carbon::create($year, $month, 1)->startOfDay();
+        $end   = (clone $start)->addMonth();
+        
+        $appointmentsByModality = DB::table('modality as m')
+        ->leftJoin('appointments as a', 'a.modality_id', '=', 'm.id')
+        ->selectRaw('
+            m.type AS modalidad,
+            SUM(
+                CASE WHEN a.status = 2
+                    AND a.doctor_id = ?
+                    AND COALESCE(a.date_attention, a.date_appointment) >= ?
+                    AND COALESCE(a.date_attention, a.date_appointment) <  ?
+                THEN 1 ELSE 0 END
+            ) AS total_citas,
+            COUNT(DISTINCT
+                IF(
+                    a.status = 2
+                    AND a.doctor_id = ?
+                    AND COALESCE(a.date_attention, a.date_appointment) >= ?
+                    AND COALESCE(a.date_attention, a.date_appointment) <  ?,
+                    a.patient_id,
+                    NULL
+                )
+            ) AS pacientes_unicos
+        ', [
+            $doctor->id, $start, $end,
+            $doctor->id, $start, $end,
+        ])
+        ->groupBy('m.type')
+        ->orderBy('modalidad')
+        ->get();
+
+        /* --- Citas atendidas por GÉNERO (mes actual) --- */
+        $genderRows = DB::table('appointments as a')
+            ->join('users as p', 'p.id', '=', 'a.patient_id')
+            ->where('a.status', 2) // atendidas
+            ->whereNull('a.deleted_at')
+            ->where('a.doctor_id', $doctor->id)
+            ->whereBetween(DB::raw('COALESCE(a.date_attention, a.date_appointment)'), [$start, $end])
+            ->selectRaw("
+                CASE p.gender
+                    WHEN 1 THEN 'Masculino'
+                    WHEN 2 THEN 'Femenino'
+                    ELSE 'No especificado'
+                END AS genero,
+                COUNT(*)                           AS total_citas,
+                COUNT(DISTINCT a.patient_id)       AS pacientes_unicos
+            ")
+            ->groupBy('p.gender')
+            ->orderBy('genero')
+            ->get();
+
+        // Para tu gráfica actual (usa pacientes únicos)
+        $male   = (int) optional($genderRows->firstWhere('genero', 'Masculino'))->pacientes_unicos ?? 0;
+        $female = (int) optional($genderRows->firstWhere('genero', 'Femenino'))->pacientes_unicos ?? 0;
+
+        $genderStats = [
+            'male'   => $male,
+            'female' => $female,
+        ];
+
+        // Frecuencia por mes (año actual/seleccionado) para este doctor
+        $appointmentsFrequencyYear = DB::select("
+            WITH RECURSIVE meses AS (
+                SELECT MAKEDATE(?, 1) AS primer_dia            -- 1 de enero del año
+                UNION ALL
+                SELECT DATE_ADD(primer_dia, INTERVAL 1 MONTH)
+                FROM meses
+                WHERE primer_dia < DATE_ADD(MAKEDATE(?, 1), INTERVAL 1 YEAR)
+            )
+            SELECT
+                MONTH(m.primer_dia)                       AS mes_num,
+                DATE_FORMAT(m.primer_dia, '%b')           AS mes_abrev,
+                COUNT(a.id)                                AS total_citas,
+                SUM(a.status = 2)                          AS citas_atendidas,
+                SUM(a.status = 1)                          AS citas_pendientes
+            FROM meses m
+            LEFT JOIN appointments a
+                ON a.deleted_at IS NULL
+            AND a.doctor_id = ?
+            AND COALESCE(a.date_attention, a.date_appointment) >= m.primer_dia
+            AND COALESCE(a.date_attention, a.date_appointment) <  DATE_ADD(m.primer_dia, INTERVAL 1 MONTH)
+            GROUP BY mes_num, mes_abrev
+            ORDER BY mes_num
+        ", [$year, $year, $doctor->id]);
+
+        return response()->json([
+            'message'                     => 'Bienvenido al dashboard del doctor psicología',
+            'user_id'                     => $user->id,
+            'doctor_id'                   => $doctor->id,
+            'year'                        => $year,
+            'month'                       => $month,
+            'appointments_stats'          => $appointmentsStats,
+            'appointments_by_school_month'=> $appointmentsBySchool, 
+            'appointments_by_modality_month'=> $appointmentsByModality,
+            'gender_stats'                  => $genderStats,       //male, female} (pacientes únicos)
+            'gender_stats_detail'           => $genderRows,  
+            'appointments_frequency_year'     => $appointmentsFrequencyYear,
         ]);
     }
+
 
     public function dashboard_doctor_year(Request $request) {
 
