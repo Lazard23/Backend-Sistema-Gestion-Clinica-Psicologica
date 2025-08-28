@@ -11,6 +11,10 @@ use App\Http\Controllers\Dashboard\DashboardKpiController;
 use App\Http\Controllers\Admin\Doctor\SpecialityController;
 use App\Http\Controllers\Appointment\AppointmentController;
 use App\Http\Controllers\Appointment\AppointmentAttentioncontroller;
+use App\Http\Controllers\Admin\Analytics\Reportes\UsuariosRegistradosController;
+use App\Http\Controllers\Admin\Analytics\Audit\AuditLogController;
+use App\Http\Controllers\Admin\Analytics\Reportes\AppointmentsReportsController;
+
 
 /*
 |--------------------------------------------------------------------------
@@ -28,10 +32,7 @@ Route::middleware('auth:sanctum')->get('/user', function (Request $request) {
 });
 
 Route::group([
-
-    // 'middleware' => 'auth:api',
     'prefix' => 'auth',
-    // 'middleware' => ['role:admin','permission:publish articles'],
 ], function ($router) {
     Route::post('/register', [AuthController::class, 'register'])->name('register');
     Route::post('/login', [AuthController::class, 'login'])->name('login');
@@ -45,15 +46,15 @@ Route::group([
 });
 
 Route::group([
-    'middleware' => 'auth:api',
+    'middleware' => ['auth:api'],
 ], function ($router) {
-    Route::resource("roles",RolesController::class);
+    Route::resource("roles", RolesController::class);
 
     Route::get("staffs/config",[StaffsController::class,"config"]);
     Route::post("staffs/{id}",[StaffsController::class,"update"]);
     Route::resource("staffs",StaffsController::class);
     //
-    Route::resource("specialities",SpecialityController::class);
+    Route::resource("specialities", SpecialityController::class);
     //
     Route::get("doctors/profile/{id}",[DoctorsController::class,"profile"]);
     Route::get("doctors/config",[DoctorsController::class,"config"]);
@@ -61,16 +62,16 @@ Route::group([
     Route::post("doctors/attention-hours/{id}",[DoctorsController::class,"updateAttentionHours"]);
     Route::resource("doctors",DoctorsController::class);
     //
-    Route::get("doctors/rooms/view",[DoctorsController::class,"viewRooms"]);
-    Route::post("doctors/rooms/store",[DoctorsController::class,"storeRoom"]);
+    Route::get("doctors/rooms/view", [DoctorsController::class, "viewRooms"]);
+    Route::post("doctors/rooms/store", [DoctorsController::class, "storeRoom"]);
     Route::put("doctors/rooms/{id}", [DoctorsController::class, "updateRoom"]);
     Route::get('doctors/rooms/{id}', [DoctorsController::class, 'viewRoomById']);
     Route::delete('doctors/rooms/{id}', [DoctorsController::class, 'deleteRoom']);
 
     //
-    Route::get("patients/profile/{id}",[PatientController::class,"profile"]);
-    Route::post("patients/{id}",[PatientController::class,""]);
-    Route::resource("patients",PatientController::class);
+    Route::get("patients/profile/{id}", [PatientController::class, "profile"]);
+    Route::post("patients/{id}", [PatientController::class, ""]);
+    Route::resource("patients", PatientController::class);
     //
     Route::get("appointmet/config",[AppointmentController::class,"config"]);
     Route::get("appointmet/patient",[AppointmentController::class,"query_patient"]);
@@ -82,7 +83,7 @@ Route::group([
     Route::get('subjects/degree-program/{degree_program_id}', [AppointmentController::class, 'viewSubjectsByDegreeProgram']);
     Route::get('subjects/{carnet}', [AppointmentController::class, 'viewSubjects']);
 
-    Route::resource("appointmet-attention",AppointmentAttentioncontroller::class);
+    Route::resource("appointmet-attention", AppointmentAttentioncontroller::class);
 
     //
     Route::get("faculties", [AppointmentController::class, "viewFaculties"]);
@@ -108,4 +109,38 @@ Route::group([
     });
 
     Route::put("notification/{notification_id}",[AppointmentController::class,"editNotificaction"]);
+
+// Reports - Appointments
+    Route::get('analytics/reports/appointments', [AppointmentsReportsController::class, 'index']);
+    Route::get('analytics/reports/appointments/summary', [AppointmentsReportsController::class, 'summary']);
+    Route::get('analytics/reports/appointments/confirmed-vs-cancelled', [AppointmentsReportsController::class, 'confirmedVsCancelled']);
+    Route::get('analytics/reports/appointments/productivity/by-doctor', [AppointmentsReportsController::class, 'productivityByDoctor']);
+    Route::get('analytics/reports/appointments/by-modality', [AppointmentsReportsController::class, 'byModality']);
+    Route::get('analytics/reports/appointments/by-hour', [AppointmentsReportsController::class, 'byHour']);
+
 });
+// Ruta de usuarios registrados (ahora protegida)
+
+// Auditoría (solo lectura de logs) - protegida con auth:api
+Route::group([
+    'middleware' => ['auth:api'],
+], function () {
+    Route::get('analytics/audit', [AuditLogController::class, 'index']);
+    Route::get('analytics/audit/export/csv', [AuditLogController::class, 'exportCsv']);
+    Route::get('analytics/audit/export/xls', [AuditLogController::class, 'exportXls']);
+    Route::get('analytics/audit/export/xlsx', [AuditLogController::class, 'exportXlsx']);
+    // Users management (inactivate/restore)
+    Route::delete('users/{id}', [UsuariosRegistradosController::class, 'inactivate']);
+    Route::patch('users/{id}/restore', [UsuariosRegistradosController::class, 'restore']);
+    // Usuarios registrados (listado) — accesible solo para Super-Admin
+    Route::get('usuarios-registrados', [UsuariosRegistradosController::class, 'index'])->middleware('role:Super-Admin');
+    Route::get('usuarios-registrados/export/csv', [UsuariosRegistradosController::class, 'exportCsv'])->middleware('role:Super-Admin');
+    Route::get('usuarios-registrados/export/xlsx', [UsuariosRegistradosController::class, 'exportXlsx'])->middleware('role:Super-Admin');
+    Route::get('appointment/productivity/export-xlsx',[AppointmentsReportsController::class, 'exportProductivityXlsx'])->middleware('role:Super-Admin');
+    Route::get('appointment/exportSpecialityXlsx', [AppointmentsReportsController::class, 'exportSpecialityXlsx'])->middleware('role:Super-Admin');
+    Route::get('appointment/exportFranjaXlsx', [AppointmentsReportsController::class, 'exportFranjaXlsx'])->middleware('role:Super-Admin');
+    Route::get('appointment/modality', [AppointmentsReportsController::class, 'exportModalityXlsx'])->middleware('role:Super-Admin');
+    Route::get('appointment/confirmed-cancelled/export-xlsx', [AppointmentsReportsController::class, 'exportConfirmedVsCancelledXlsx'])->middleware('role:Super-Admin');
+});
+
+
