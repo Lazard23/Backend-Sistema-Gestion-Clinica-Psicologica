@@ -22,7 +22,7 @@ class UserResource extends JsonResource
         $days_week["Miercoles"] = "table-success";
         $days_week["Jueves"] = "table-warning";
         $days_week["Viernes"] = "table-info";
-        $days_week["Sábado"] = "table-info";
+        //$days_week["Sábado"] = "table-info";
 
         $days_name = "";
         foreach ($this->resource->schedule_days as $key => $schedule_day) {
