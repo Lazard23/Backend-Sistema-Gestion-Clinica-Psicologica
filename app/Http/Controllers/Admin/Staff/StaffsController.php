@@ -52,7 +52,7 @@ class StaffsController extends Controller
     {
         $this->authorize('create',User::class);
         $users_is_valid = User::where("email",$request->email)->first();
-        $users_carnet = User::where("carnet",$request->carnet)->first();
+
 
         if($users_is_valid){
             return response()->json([
@@ -61,11 +61,14 @@ class StaffsController extends Controller
             ]);
         }
 
-        if($users_carnet){
-            return response()->json([
-                "message" => 403,
-                "message_text" => "EL USUARIO CON ESTE CARNET YA EXISTE"
-            ]);
+        if($request->carnet){
+            $users_carnet = User::where("carnet",$request->carnet)->first();
+            if($users_carnet){
+                return response()->json([
+                    "message" => 403,
+                    "message_text" => "EL USUARIO CON ESTE CARNET YA EXISTE"
+                ]);
+            }
         }
 
         /*
@@ -121,16 +124,14 @@ class StaffsController extends Controller
             ]);
         }
 
-        // Validar que el carnet no esté en uso por otro usuario
-        $users_carnet = User::where("id", "<>", $id)
-            ->where("carnet", $request->carnet)
-            ->first();
-
-        if ($users_carnet) {
-            return response()->json([
-                "message" => 403,
-                "message_text" => "EL USUARIO CON ESTE CARNET YA EXISTE"
-            ]);
+        if($request->carnet){
+            $users_carnet = User::where("carnet",$request->carnet)->first();
+            if($users_carnet){
+                return response()->json([
+                    "message" => 403,
+                    "message_text" => "EL USUARIO CON ESTE CARNET YA EXISTE"
+                ]);
+            }
         }
 
         $user = User::findOrFail($id);
