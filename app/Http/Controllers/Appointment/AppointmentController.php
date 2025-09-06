@@ -427,11 +427,11 @@ class AppointmentController extends Controller
         ]);
     }
 
-    public function viewSubjects(string $carnet)
+    public function viewSubjects(string $patient_id)
     {
         $this->authorize('create', Appointment::class);
 
-        $user = User::where('carnet', strtolower(trim($carnet)))->firstOrFail();
+        $user = User::where('id', strtolower(trim($patient_id)))->firstOrFail();
 
         // Verificar si el usuario existe y tiene el rol correcto
         if (!$user || !$user->hasRole('Estudiante')) {
