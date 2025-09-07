@@ -245,86 +245,53 @@ class AppointmentController extends Controller
     /**
      * Store a newly created resource in storage.
      */
-    public function store(Request $request)
+   public function store(Request $request)
     {
-        $this->authorize('create',Appointment::class);
-        // doctor_id
-        // name
-        // surname
-        // mobile
-        // n_document
-        // name_companion
-        // surname_companion
-        // date_appointment
-        // specialitie_id
-        // doctor_schedule_join_hour_id
-        // amount
-        // amount_add
-        // method_payment
+        $this->authorize('create', Appointment::class);
 
-        //$patient = null;
+        $user = User::findOrFail($request->patient_id);
+        $isStudent = $user->hasRole('Estudiante');
 
-        /* Esto crea un paciente si no existe, pero no es necesario
-        $patient = Patient::where("n_document",$request->n_document)->first();
+        $groupId = null;
 
-        if(!$patient){
-            $patient = Patient::create([
-                "name" => $request->name,
-                "surname" => $request->surname,
-                "mobile" => $request->mobile,
-                "n_document" => $request->n_document,
-            ]);
-            PatientPerson::create([
-                "patient_id" => $patient->id,
-                "name_companion" => $request->name_companion,
-                "surname_companion" => $request->surname_companion,
-            ]);
-        }else{
-            $patient->person->update([
-                "name_companion" => $request->name_companion,
-                "surname_companion" => $request->surname_companion,
-            ]);
-        }*/
+        if ($isStudent) {
+            $subjects = $request->subjects ?? [];
 
-        $subjects = $request->subjects;
-
-        $groupId = $request->subjects[0]['group_id'] ?? null;
-        if($request->subjects_are_different){
-
-            //Agregar nuevo grupo de materias
-            $groupId = DB::table('group_sequence')->insertGetId(
-                ['created_at' => now(),
-                'modality_id' => $request->modality
-            ]);
-
-            foreach ($subjects as $subject) {
-                SubjectUser::create([
-                    'group_id' => $groupId,
-                    'user_id' => $request->patient_id, // paciente/estudiante
-                    'subject_id' => $subject['id'],
+            if ($request->subjects_are_different && count($subjects) > 0) {
+                // Crear nuevo grupo de materias
+                $groupId = DB::table('group_sequence')->insertGetId([
+                    'created_at' => now(),
+                    'modality_id' => $request->modality
                 ]);
+
+                foreach ($subjects as $subject) {
+                    SubjectUser::create([
+                        'group_id' => $groupId,
+                        'user_id' => $request->patient_id,
+                        'subject_id' => $subject['id'],
+                    ]);
+                }
+            } else {
+                // Tomar el último grupo asignado
+                $groupId = SubjectUser::where('user_id', $user->id)->max('group_id');
             }
         }
 
-        $appointment =  Appointment::create([
+        $appointment = Appointment::create([
             "doctor_id" => $request->doctor_id,
             "patient_id" => $request->patient_id,
-            "date_appointment" => Carbon::parse($request->date_appointment)->format("Y-m-d h:i:s"),
+            "date_appointment" => Carbon::parse($request->date_appointment)->format("Y-m-d H:i:s"),
             "specialitie_id" => $request->specialitie_id,
             "doctor_schedule_join_hour_id" => $request->doctor_schedule_join_hour_id,
-            "modality_id" => $request->modality_id,
+            "modality_id" => $request->modality_id, // modalidad de la cita
             "user_id" => auth("api")->user()->id,
-            "group_subjects_id" => $groupId,
+            "group_subjects_id" => $groupId, // null si no es estudiante
         ]);
 
         $psicologa = User::find($request->doctor_id);
-
         $psicologa->notify(new AppointmentInternNotification($appointment));
 
-        // Recuperar la última notificación creada para ese usuario
         $notification = $psicologa->notifications()->latest()->first();
-
-        // Disparar evento usando ese formato
         event(new \App\Events\AppointmentEvents($notification, $psicologa->id, 'new'));
 
         return response()->json([
@@ -433,39 +400,37 @@ class AppointmentController extends Controller
 
         $user = User::where('id', strtolower(trim($patient_id)))->firstOrFail();
 
-        // Verificar si el usuario existe y tiene el rol correcto
-        if (!$user || !$user->hasRole('Estudiante')) {
-            return response()->json([
-                "message" => 403,
-            ]);
+        $subjects = [];
+        $isStudent = $user->hasRole('Estudiante');
+
+        if ($isStudent) {
+            $lastGroupId = SubjectUser::where('user_id', $user->id)->max('group_id');
+
+            if ($lastGroupId) {
+                $subjectUsers = SubjectUser::where('user_id', $user->id)
+                    ->where('group_id', $lastGroupId)
+                    ->with('subject:id,name,code,degree_programs_id')
+                    ->get();
+
+                $modality_id = DB::table('group_sequence')
+                    ->where('id', $lastGroupId)
+                    ->value('modality_id');
+
+                $subjects = $subjectUsers->map(function ($su) use ($modality_id) {
+                    return [
+                        'id' => $su->subject->id,
+                        'group_id' => $su->group_id,
+                        'name' => $su->subject->name,
+                        'code' => $su->subject->code,
+                        'degree_programs_id' => $su->subject->degree_programs_id,
+                        'modality_id' => $modality_id,
+                    ];
+                });
+            }
         }
 
-        // Obtener el último group_id del estudiante
-        $lastGroupId = SubjectUser::where('user_id', $user->id)->max('group_id');
-
-            // Obtener las materias del último group_id usando relaciones
-        $subjectUsers = SubjectUser::where('user_id', $user->id)
-            ->where('group_id', $lastGroupId)
-            ->with('subject:id,name,code,degree_programs_id') // incluir el campo extra
-            ->get();
-
-        $modality_id = DB::table('group_sequence')
-            ->where('id', $lastGroupId)
-            ->value('modality_id');
-
-        // Obtener las materias del último group_id usando relaciones
-        $subjects = $subjectUsers->map(function ($su) use ($modality_id) {
-            return [
-                'id' => $su->subject->id,
-                'group_id' => $su->group_id,
-                'name' => $su->subject->name,
-                'code' => $su->subject->code,
-                'degree_programs_id' => $su->subject->degree_programs_id,
-                'modality_id' => $modality_id
-            ];
-        });
-
         return response()->json([
+            "is_student" => $isStudent,  // 👈 indicador clave
             "subjects" => $subjects,
             "user" => UserResource::make($user),
         ]);
