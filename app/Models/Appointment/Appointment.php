@@ -78,7 +78,7 @@ class Appointment extends Model
             if(str_contains(Str::upper($user->roles->first()->name),'DOCTOR')){
               $query->where("doctor_id",$user->id);
             }
-            if(str_contains(Str::upper($user->roles->first()->name),'ESTUDIANTE')){
+            if(str_contains(Str::upper($user->roles->first()->name),'ESTUDIANTE') || str_contains(Str::upper($user->roles->first()->name),'INVITADO')){
               $query->where("patient_id",$user->id);
             }
         }
