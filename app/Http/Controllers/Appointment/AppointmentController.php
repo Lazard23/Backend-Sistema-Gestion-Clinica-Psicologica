@@ -261,7 +261,8 @@ class AppointmentController extends Controller
                 // Crear nuevo grupo de materias
                 $groupId = DB::table('group_sequence')->insertGetId([
                     'created_at' => now(),
-                    'modality_id' => $request->modality
+                    'modality_id' => $request->modality,
+                    'academic_cycle' => $request->academic_cycle
                 ]);
 
                 foreach ($subjects as $subject) {
@@ -416,7 +417,11 @@ class AppointmentController extends Controller
                     ->where('id', $lastGroupId)
                     ->value('modality_id');
 
-                $subjects = $subjectUsers->map(function ($su) use ($modality_id) {
+                $academic_cycle = DB::table('group_sequence')
+                    ->where('id', $lastGroupId)
+                    ->value('academic_cycle');
+
+                $subjects = $subjectUsers->map(function ($su) use ($modality_id, $academic_cycle) {
                     return [
                         'id' => $su->subject->id,
                         'group_id' => $su->group_id,
@@ -424,6 +429,7 @@ class AppointmentController extends Controller
                         'code' => $su->subject->code,
                         'degree_programs_id' => $su->subject->degree_programs_id,
                         'modality_id' => $modality_id,
+                        'academic_cycle' => $academic_cycle,
                     ];
                 });
             }
