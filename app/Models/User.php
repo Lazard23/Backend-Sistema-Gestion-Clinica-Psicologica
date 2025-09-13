@@ -92,4 +92,9 @@ class User extends Authenticatable implements JWTSubject
         return $this->hasMany(DoctorScheduleDay::class);
     }
 
+     // Relacion de Miembros familiares
+     public function familyMembers()
+    {
+        return $this->hasMany(FamilyMember::class);
+    }
 }
