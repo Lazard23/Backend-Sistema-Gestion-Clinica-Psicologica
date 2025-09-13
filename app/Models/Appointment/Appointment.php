@@ -123,7 +123,7 @@ class Appointment extends Model
                 $query->where('doctor_id', $user->id);
             }
 
-            if (str_contains($role, 'ESTUDIANTE')) {
+            if (str_contains($role, 'ESTUDIANTE')  || str_contains($role, 'INVITADO')) {
                 $query->where('patient_id', $user->id);
             }
         }
