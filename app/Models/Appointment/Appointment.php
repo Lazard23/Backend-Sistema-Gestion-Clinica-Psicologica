@@ -78,7 +78,7 @@ class Appointment extends Model
             if(str_contains(Str::upper($user->roles->first()->name),'DOCTOR')){
               $query->where("doctor_id",$user->id);
             }
-            if(str_contains(Str::upper($user->roles->first()->name),'ESTUDIANTE') || str_contains(Str::upper($user->roles->first()->name),'INVITADO')){
+            if(str_contains(Str::upper($user->roles->first()->name),'ESTUDIANTE') || str_contains(Str::upper($user->roles->first()->name),'FUNCIONARIO')){
               $query->where("patient_id",$user->id);
             }
         }
@@ -123,7 +123,7 @@ class Appointment extends Model
                 $query->where('doctor_id', $user->id);
             }
 
-            if (str_contains($role, 'ESTUDIANTE')  || str_contains($role, 'INVITADO')) {
+            if (str_contains($role, 'ESTUDIANTE')  || str_contains($role, 'FUNCIONARIO')) {
                 $query->where('patient_id', $user->id);
             }
         }
