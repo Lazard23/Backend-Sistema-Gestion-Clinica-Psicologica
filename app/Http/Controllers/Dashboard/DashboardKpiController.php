@@ -707,4 +707,40 @@ class DashboardKpiController extends Controller
         ]);
     }
     // Aquí podrías agregar más estadísticas específicas del paciente si es necesario
+
+     /*FUNCIONES PARA EL ESTUDIANTE*/
+    public function dashboard_funcionario(Request $request)
+    {
+        $user = auth('api')->user(); // usuario logueado
+
+        if (!$user) {
+            return response()->json(["message" => "NO AUTENTICADO"], 401);
+        }
+
+        date_default_timezone_set('America/El_Salvador');
+
+        $now = now();
+
+        // Citas del usuario logueado, por mes, año actual, estado pendiente vs atendidas
+        $appointmentsStats = DB::table('appointments')
+            ->selectRaw('
+                MONTH(date_appointment) AS mes,
+                MONTHNAME(date_appointment) AS mes_nombre,
+                SUM(CASE WHEN status = 1 THEN 1 ELSE 0 END) AS citas_pendientes,
+                SUM(CASE WHEN status = 2 THEN 1 ELSE 0 END) AS citas_atendidas
+            ')
+            ->where('user_id', $user->id)
+            ->whereNull('deleted_at')
+            ->whereYear('date_appointment', $now->year)
+            ->groupByRaw('MONTH(date_appointment), MONTHNAME(date_appointment)')
+            ->orderByRaw('mes')
+            ->get();
+
+        return response()->json([
+            'appointments_stats' => $appointmentsStats,
+            'year' => $now->year,
+            'user_id' => $user->id,
+        ]);
+    }
+    // Aquí podrías agregar más estadísticas específicas del paciente si es necesario
 }

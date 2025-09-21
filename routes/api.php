@@ -111,4 +111,8 @@ Route::group([
     });
 
     Route::put("notification/{notification_id}",[AppointmentController::class,"editNotificaction"]);
+
+    // NUEVA RUTA PARA FUNCIONARIO - ADMINISTRATIVO citas y atenciones
+    Route::get("dashboard/funcionario", [DashboardKpiController::class, "dashboard_funcionario"]);
+
 });
