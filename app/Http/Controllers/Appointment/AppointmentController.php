@@ -16,11 +16,13 @@ use App\Models\Patient\Subject;
 use App\Models\Patient\SubjectUser;
 use App\Models\User;
 use \App\Models\Doctor\Room;
+use App\Notifications\AppointmentInternNotification;
 
 use App\Models\Doctor\DoctorScheduleDay;
 use App\Models\Doctor\DoctorScheduleJoinHour;
 use App\Http\Resources\Appointment\AppointmentResource;
 use App\Http\Resources\Appointment\AppointmentCollection;
+use App\Http\Resources\User\UserResource;
 
 use function PHPSTORM_META\map;
 
@@ -39,8 +41,10 @@ class AppointmentController extends Controller
         $date = $request->date;
         $user = auth("api")->user();
 
-        $appointments = Appointment::filterAdvance($specialitie_id,$name_doctor,$name_patient,$date,$user)->orderBy("id","desc")
-                        ->paginate(20);
+        $appointments = Appointment::with(['patient', 'doctor'])
+            ->filterAdvance($specialitie_id, $name_doctor, $name_patient, $date, $user)
+            ->orderBy("id", "desc")
+            ->paginate(20);
 
         return response()->json([
             "total" => $appointments->total(),
@@ -201,10 +205,10 @@ class AppointmentController extends Controller
 
                 return [
                     "id" => $appointment->id,
-                    "title" => "CITA MEDICA - ".($isDoctorOrSuper
+                    "title" => ($isDoctorOrSuper
                         ? $appointment->patient->name . ' ' . $appointment->patient->surname
                         : $appointment->doctor->name . ' ' . $appointment->doctor->surname
-                    ) . " - " . $appointment->specialitie->name,
+                    ),
                     "start" => Carbon::parse($appointment->date_appointment)->format("Y-m-d")."T".$appointment->doctor_schedule_join_hour->doctor_schedule_hour->hour_start,
                     "end" => Carbon::parse($appointment->date_appointment)->format("Y-m-d")."T".$appointment->doctor_schedule_join_hour->doctor_schedule_hour->hour_end,
 
@@ -241,74 +245,55 @@ class AppointmentController extends Controller
     /**
      * Store a newly created resource in storage.
      */
-    public function store(Request $request)
+   public function store(Request $request)
     {
-        $this->authorize('create',Appointment::class);
-        // doctor_id
-        // name
-        // surname
-        // mobile
-        // n_document
-        // name_companion
-        // surname_companion
-        // date_appointment
-        // specialitie_id
-        // doctor_schedule_join_hour_id
-        // amount
-        // amount_add
-        // method_payment
+        $this->authorize('create', Appointment::class);
 
-        //$patient = null;
+        $user = User::findOrFail($request->patient_id);
+        $isStudent = $user->hasRole('Estudiante');
 
-        /* Esto crea un paciente si no existe, pero no es necesario
-        $patient = Patient::where("n_document",$request->n_document)->first();
+        $groupId = null;
 
-        if(!$patient){
-            $patient = Patient::create([
-                "name" => $request->name,
-                "surname" => $request->surname,
-                "mobile" => $request->mobile,
-                "n_document" => $request->n_document,
-            ]);
-            PatientPerson::create([
-                "patient_id" => $patient->id,
-                "name_companion" => $request->name_companion,
-                "surname_companion" => $request->surname_companion,
-            ]);
-        }else{
-            $patient->person->update([
-                "name_companion" => $request->name_companion,
-                "surname_companion" => $request->surname_companion,
-            ]);
-        }*/
+        if ($isStudent) {
+            $subjects = $request->subjects ?? [];
 
-        $subjects = $request->subjects;
-
-        $groupId = $request->subjects[0]['group_id'] ?? null;
-        if($request->subjects_are_different){
-
-            //Agregar nuevo grupo de materias
-            $groupId = DB::table('group_sequence')->insertGetId(['created_at' => now()]);
-
-            foreach ($subjects as $subject) {
-                SubjectUser::create([
-                    'group_id' => $groupId,
-                    'user_id' => auth()->id(), // paciente/estudiante
-                    'subject_id' => $subject['id'],
+            if ($request->subjects_are_different && count($subjects) > 0) {
+                // Crear nuevo grupo de materias
+                $groupId = DB::table('group_sequence')->insertGetId([
+                    'created_at' => now(),
+                    'modality_id' => $request->modality,
+                    'academic_cycle' => $request->academic_cycle
                 ]);
+
+                foreach ($subjects as $subject) {
+                    SubjectUser::create([
+                        'group_id' => $groupId,
+                        'user_id' => $request->patient_id,
+                        'subject_id' => $subject['id'],
+                    ]);
+                }
+            } else {
+                // Tomar el último grupo asignado
+                $groupId = SubjectUser::where('user_id', $user->id)->max('group_id');
             }
         }
 
-        $appointment =  Appointment::create([
+        $appointment = Appointment::create([
             "doctor_id" => $request->doctor_id,
             "patient_id" => $request->patient_id,
-            "date_appointment" => Carbon::parse($request->date_appointment)->format("Y-m-d h:i:s"),
+            "date_appointment" => Carbon::parse($request->date_appointment)->format("Y-m-d H:i:s"),
             "specialitie_id" => $request->specialitie_id,
             "doctor_schedule_join_hour_id" => $request->doctor_schedule_join_hour_id,
-            "modality_id" => $request->modality_id,
+            "modality_id" => $request->modality_id, // modalidad de la cita
             "user_id" => auth("api")->user()->id,
-            "group_subjects_id" => $groupId,
+            "group_subjects_id" => $groupId, // null si no es estudiante
         ]);
+
+        $psicologa = User::find($request->doctor_id);
+        $psicologa->notify(new AppointmentInternNotification($appointment));
+
+        $notification = $psicologa->notifications()->latest()->first();
+        event(new \App\Events\AppointmentEvents($notification, $psicologa->id, 'new'));
 
         return response()->json([
             "message" => 200,
@@ -356,12 +341,21 @@ class AppointmentController extends Controller
     public function destroy(string $id)
     {
         $appointment = Appointment::findOrFail($id);
-        $this->authorize('delete',$appointment);
-        $appointment->delete();
-       return response()->json([
-        "message" => 200,
-       ]);
+        $this->authorize('delete', $appointment);
+
+        // Cambiamos el status (por ejemplo, 3 = Cancelada)
+        $appointment->status = 0; // o el valor que quieras para "eliminada/cancelada"
+        $appointment->deleted_at = now(); // fecha de "eliminación" manual
+
+        $appointment->save();
+
+        return response()->json([
+            "message" => "Cita cancelada correctamente",
+            "status" => $appointment->status,
+            "deleted_at" => $appointment->deleted_at
+        ]);
     }
+
 
     public function viewFaculties()
     {
@@ -401,43 +395,146 @@ class AppointmentController extends Controller
         ]);
     }
 
-    public function viewSubjects(string $user_id)
+    public function viewSubjects(string $patient_id)
     {
         $this->authorize('create', Appointment::class);
 
-        $user = User::find($user_id);
+        $user = User::where('id', strtolower(trim($patient_id)))->firstOrFail();
 
-        // Verificar si el usuario existe y tiene el rol correcto
-        if (!$user || !$user->hasRole('Estudiante')) {
-            return response()->json([
-                "message" => 403,
-            ]);
+        $subjects = [];
+        $isStudent = $user->hasRole('Estudiante');
+
+        if ($isStudent) {
+            $lastGroupId = SubjectUser::where('user_id', $user->id)->max('group_id');
+
+            if ($lastGroupId) {
+                $subjectUsers = SubjectUser::where('user_id', $user->id)
+                    ->where('group_id', $lastGroupId)
+                    ->with('subject:id,name,code,degree_programs_id')
+                    ->get();
+
+                $modality_id = DB::table('group_sequence')
+                    ->where('id', $lastGroupId)
+                    ->value('modality_id');
+
+                $academic_cycle = DB::table('group_sequence')
+                    ->where('id', $lastGroupId)
+                    ->value('academic_cycle');
+
+                $subjects = $subjectUsers->map(function ($su) use ($modality_id, $academic_cycle) {
+                    return [
+                        'id' => $su->subject->id,
+                        'group_id' => $su->group_id,
+                        'name' => $su->subject->name,
+                        'code' => $su->subject->code,
+                        'degree_programs_id' => $su->subject->degree_programs_id,
+                        'modality_id' => $modality_id,
+                        'academic_cycle' => $academic_cycle,
+                    ];
+                });
+            }
         }
 
-        // Obtener el último group_id del estudiante
-        $lastGroupId = SubjectUser::where('user_id', $user_id)->max('group_id');
+        return response()->json([
+            "is_student" => $isStudent,  // 👈 indicador clave
+            "subjects" => $subjects,
+            "user" => UserResource::make($user),
+        ]);
+    }
 
-            // Obtener las materias del último group_id usando relaciones
-        $subjectUsers = SubjectUser::where('user_id', $user_id)
-            ->where('group_id', $lastGroupId)
-            ->with('subject:id,name,code,degree_programs_id') // incluir el campo extra
-            ->get();
+    public function filterDay(Request $request) {
+    $this->authorize('filter', Appointment::class);
+    $date_appointment = $request->date_appointment;
+    $specialitie_id = $request->specialitie_id;
 
-        // Obtener las materias del último group_id usando relaciones
-        $subjects = $subjectUsers->map(function ($su) {
-            return [
-                'id' => $su->subject->id,
-                'group_id' => $su->group_id,
-                'name' => $su->subject->name,
-                'code' => $su->subject->code,
-                'degree_programs_id' => $su->subject->degree_programs_id,
-                'modality_id' => null // aún no implementado
-            ];
-        });
+    date_default_timezone_set('America/El_Salvador');
+    Carbon::setLocale('es');
+    DB::statement("SET lc_time_names = 'es_ES'");
+
+    $name_day = Carbon::parse($date_appointment)->dayName;
+
+    // Buscar todos los doctores de la especialidad que tengan horario en ese día
+    $doctor_query = DoctorScheduleDay::where("day", "like", "%".$name_day."%")
+                                      ->whereHas("doctor", function($q) use($specialitie_id) {
+                                        $q->where("specialitie_id", $specialitie_id);
+                                      })->get();
+
+    $doctors = collect([]);
+
+    foreach ($doctor_query as $doctor_q) {
+        // Obtener todos los segmentos (horas) de ese día para el doctor
+        $segments = DoctorScheduleJoinHour::where("doctor_schedule_day_id", $doctor_q->id)->get();
+
+        $room = Room::where('user_id', $doctor_q->doctor->id)->first();
+
+        $doctors->push([
+            "doctor" => [
+                "id" => $doctor_q->doctor->id,
+                "full_name" => $doctor_q->doctor->name .' '.$doctor_q->doctor->surname,
+                "specialitie" => [
+                    "id" => $doctor_q->doctor->specialitie->id,
+                    "name" => $doctor_q->doctor->specialitie->name,
+                ],
+                "room" => [
+                    "id" => $room ? $room->id : null,
+                    "name" => $room ? $room->name : 'No disponible',
+                    "link" => $room ? $room->link : null,
+                ],
+            ],
+            "segments" => $segments->map(function($segment) use($date_appointment) {
+                $appointment = Appointment::where("doctor_schedule_join_hour_id", $segment->id)
+                    ->whereDate("date_appointment", Carbon::parse($date_appointment)->format("Y-m-d"))
+                    ->first();
+                return [
+                    "id" => $segment->id,
+                    "doctor_schedule_day_id" => $segment->doctor_schedule_day_id,
+                    "doctor_schedule_hour_id" => $segment->doctor_schedule_hour_id,
+                    "is_appointment" => $appointment ? true : false,
+                    "format_segment" => [
+                        "id" => $segment->doctor_schedule_hour->id,
+                        "hour_start" => $segment->doctor_schedule_hour->hour_start,
+                        "hour_end" => $segment->doctor_schedule_hour->hour_end,
+                        "format_hour_start" => Carbon::parse(date("Y-m-d").' '.$segment->doctor_schedule_hour->hour_start)->format("h:i A"),
+                        "format_hour_end" => Carbon::parse(date("Y-m-d").' '.$segment->doctor_schedule_hour->hour_end)->format("h:i A"),
+                        "hour" => $segment->doctor_schedule_hour->hour,
+                    ]
+                ];
+            })
+        ]);
+    }
+
+    return response()->json([
+        "doctors" => $doctors,
+    ]);
+}
+
+    public function viewAppointmentByPatientId(string $patient_id)
+    {
+        $this->authorize('medical_record',Appointment::class);
+
+        $appointments = Appointment::filterAdvanceByPatientId($patient_id)->orderBy("id","desc")
+                        ->paginate(20);
 
         return response()->json([
-            "subjects" => $subjects,
-            "user" => $user->only(['name', 'surname']),
+            "total" => $appointments->total(),
+            "appointments" => AppointmentCollection::make($appointments),
         ]);
+    }
+
+    public function editNotificaction(string $notification_id)
+    {
+        $this->authorize('edit_appointment', Appointment::class);
+
+        $notification = auth()->user()->notifications()->find($notification_id);
+        if ($notification) {
+            $notification->markAsRead();
+
+            // Aquí obtenemos el usuario dueño de la notificación
+            $userId = $notification->notifiable_id;
+
+            event(new \App\Events\AppointmentEvents($notification, $userId, 'update'));
+        }
+
+        return response()->json(['status' => 'ok']);
     }
 }

@@ -71,6 +71,26 @@ php artisan serve
 ```
 http://localhost:8000
 ```
+9. Cuenta para 2FA:
+
+```
+Crear una cuenta en: https://mailtrap.io (no es ilimitado)
+o puedes usar  https://ethereal.email/  no necesita registro
+```
+10. Modificar las varibales de entorno del correo:
+-> Elegir SMTP
+-> Luego en code samples elegir: PHP laravel 9
+-> copiar los valores que muestre y pegarlos en las variables del correo correspondiente, ejemplo
+```
+MAIL_MAILER=smtp
+MAIL_HOST=example.smtp.mailtrap.io (sustituir por su host)
+MAIL_PORT=2525 (sustituir por el puerto propocionado)
+MAIL_USERNAME=miusuariodecorreo (sutituir)
+MAIL_PASSWORD=mipasswordecorreo (Sutituir)
+MAIL_ENCRYPTION=tls
+MAIL_FROM_ADDRESS="notificaciones@pruebas.com" (este correo puede ser cualquuiera para entorno dev)
+MAIL_FROM_NAME="Sistema de autenticación" (puede cambiar el nombre)
+```
 
 ---
 

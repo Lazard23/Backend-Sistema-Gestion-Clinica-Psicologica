@@ -37,10 +37,8 @@ class User extends Authenticatable implements JWTSubject
         "mobile",
         "birth_date",
         "gender",
-        "education",
-        "designation",
         "address",
-        "avatar",
+        "carnet"
     ];
 
     /**
@@ -83,11 +81,18 @@ class User extends Authenticatable implements JWTSubject
         return [];
     }
 
-    public function specialitie() {
+    public function specialitie()
+    {
         return $this->belongsTo(Specialitie::class);
     }
 
-    public function schedule_days() {
+    public function room()
+    {
+        return $this->hasOne(Room::class, 'user_id');
+    }
+
+    public function schedule_days()
+    {
         return $this->hasMany(DoctorScheduleDay::class);
     }
 
@@ -96,4 +101,9 @@ class User extends Authenticatable implements JWTSubject
         return $this->hasMany(AuditLog::class, 'actor_id');
     }
 
+    // Relacion de Miembros familiares
+    public function familyMembers()
+    {
+        return $this->hasMany(FamilyMember::class);
+    }
 }

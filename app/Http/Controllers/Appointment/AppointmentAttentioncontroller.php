@@ -30,18 +30,28 @@ class AppointmentAttentioncontroller extends Controller
         if($appointment_attention){
             $this->authorize('view',$appointment_attention);
             if(!$appointment->date_attention){
-                $appointment->update(["status" => 2,
-                "date_attention" => now()]);
+                $appointment->update([
+                    "status" => 2,
+                    "date_attention" => now()
+                ]);
             }
 
             $appointment_attention->update($request->all());
         }else{
-            $this->authorize('viewAppointment',$appointment);
+            $this->authorize('view',$appointment);
             AppointmentAttention::create($request->all());
             date_default_timezone_set('America/El_Salvador');
-            $appointment->update(["status" => 2,
-            "date_attention" => now()]);
+            $appointment->update([
+                "status" => 2,
+                "date_attention" => now()
+            ]);
         }
+
+        // Actualizar el estado de la cita siempre
+        $appointment->update([
+                "status" => 2
+            ]);
+
         return response()->json([
             "message" => 200,
         ]);

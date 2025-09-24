@@ -22,6 +22,8 @@ class UserResource extends JsonResource
         $days_week["Miercoles"] = "table-success";
         $days_week["Jueves"] = "table-warning";
         $days_week["Viernes"] = "table-info";
+        //$days_week["Sábado"] = "table-info";
+
         $days_name = "";
         foreach ($this->resource->schedule_days as $key => $schedule_day) {
             $days_name .= ($schedule_day->day."-");
@@ -58,9 +60,9 @@ class UserResource extends JsonResource
             "email" => $this->resource->email,
             "birth_date" => $this->resource->birth_date ? Carbon::parse($this->resource->birth_date)->format("Y/m/d") : NULL,
             "gender" => $this->resource->gender,
-            "education" => $this->resource->education,
-            "designation" => $this->resource->designation,
+            "carnet" => $this->resource->carnet,
             "address" => $this->resource->address,
+            "carnet" => $this->resource->carnet,
             "mobile" => $this->resource->mobile,
             "created_at" => $this->resource->created_at->format("Y/m/d"),
             "role" => $this->resource->roles->first(),
@@ -69,9 +71,9 @@ class UserResource extends JsonResource
                 "id" => $this->resource->specialitie->id,
                 "name" => $this->resource->specialitie->name,
             ]: NULL,
-            "avatar" => env("APP_URL")."storage/".$this->resource->avatar,
             "schedule_selecteds" => $HOUR_SCHEDULES,
             "days_name" => $days_name,
+            "room_id" => $this->resource->room ? $this->resource->room->id : null,
         ];
     }
 }

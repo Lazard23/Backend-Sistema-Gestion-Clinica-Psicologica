@@ -15,6 +15,9 @@ class DoctorPolicy
         if($user->can('list_doctor')){
             return true;
         }
+        if($user->can('edit_room')){
+            return true;
+        }
         return false;
     }
 
@@ -23,9 +26,10 @@ class DoctorPolicy
      */
     public function viewDoctor(User $user, User $model= null): bool
     {
-        if($user->can('edit_doctor')){
+        if($user->can('edit_doctor') || $user->can('medical_attention_hours')){
             return true;
         }
+
         return false;
     }
 
@@ -36,7 +40,7 @@ class DoctorPolicy
         }
         return false;
     }
-    
+
     /**
      * Determine whether the user can create models.
      */
@@ -53,9 +57,10 @@ class DoctorPolicy
      */
     public function updateDoctor(User $user, User $model= null): bool
     {
-        if($user->can('edit_doctor')){
+        if($user->can('edit_doctor') || $user->can('medical_attention_hours')){
             return true;
         }
+
         return false;
     }
 
@@ -67,6 +72,24 @@ class DoctorPolicy
         if($user->can('delete_doctor')){
             return true;
         }
+        return false;
+    }
+
+    public function viewRooms(User $user, User $model= null): bool
+    {
+        if($user->can('list_rooms') || $user->can('edit-own-room') || $user->can('edit_room')){
+            return true;
+        }
+
+        return false;
+    }
+
+    public function updateRoom(User $user, User $model= null): bool
+    {
+        if($user->can('edit_room') || $user->can('edit-own-room')){
+            return true;
+        }
+
         return false;
     }
 

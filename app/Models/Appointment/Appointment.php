@@ -18,7 +18,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 class Appointment extends Model
 {
     use HasFactory;
-    use SoftDeletes;
+
     protected $fillable = [
         "doctor_id",
         "patient_id",
@@ -29,6 +29,7 @@ class Appointment extends Model
         "user_id",
         "date_attention",
         "group_subjects_id",
+        "status",
     ];
 
     public function setCreatedAtAttribute($value)
@@ -77,7 +78,7 @@ class Appointment extends Model
             if(str_contains(Str::upper($user->roles->first()->name),'DOCTOR')){
               $query->where("doctor_id",$user->id);
             }
-            if(str_contains(Str::upper($user->roles->first()->name),'ESTUDIANTE')){
+            if(str_contains(Str::upper($user->roles->first()->name),'ESTUDIANTE') || str_contains(Str::upper($user->roles->first()->name),'FUNCIONARIO')){
               $query->where("patient_id",$user->id);
             }
         }
@@ -106,6 +107,12 @@ class Appointment extends Model
         return $query;
     }
 
+    public function scopefilterAdvanceByPatientId($query, $patient_id){
+
+        $query->where("patient_id",$patient_id);
+
+        return $query;
+    }
 
     public function scopeFilterAdvancePay($query, $specialitie_id, $search_doctor, $search_patient, $date_start, $date_end, $user = null)
     {
@@ -116,7 +123,7 @@ class Appointment extends Model
                 $query->where('doctor_id', $user->id);
             }
 
-            if (str_contains($role, 'ESTUDIANTE')) {
+            if (str_contains($role, 'ESTUDIANTE')  || str_contains($role, 'FUNCIONARIO')) {
                 $query->where('patient_id', $user->id);
             }
         }

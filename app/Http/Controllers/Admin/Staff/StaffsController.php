@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin\Staff;
 
 use Carbon\Carbon;
 use App\Models\User;
+use App\Models\FamilyMember;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Spatie\Permission\Models\Role;
@@ -51,6 +52,7 @@ class StaffsController extends Controller
     public function store(Request $request)
     {
         $this->authorize('create',User::class);
+        
         $users_is_valid = User::where("email",$request->email)->first();
 
         if($users_is_valid){
@@ -60,10 +62,21 @@ class StaffsController extends Controller
             ]);
         }
 
+        if($request->carnet){
+            $users_carnet = User::where("carnet",$request->carnet)->first();
+            if($users_carnet){
+                return response()->json([
+                    "message" => 403,
+                    "message_text" => "EL USUARIO CON ESTE CARNET YA EXISTE"
+                ]);
+            }
+        }
+
+        /*
         if($request->hasFile("imagen")){
             $path = Storage::putFile("staffs",$request->file("imagen"));
             $request->request->add(["avatar" => $path]);
-        }
+        }*/
 
         if($request->password){
             $request->request->add(["password" => bcrypt($request->password)]);
@@ -74,15 +87,54 @@ class StaffsController extends Controller
 
         $request->request->add(["birth_date" => Carbon::parse($date_clean)->format("Y-m-d h:i:s")]);
 
-        $user = User::create($request->all());
+        try {
+            DB::beginTransaction();
 
-        $role = Role::findOrFail($request->role_id);
-        $user->assignRole($role);
+            // Crear el usuario
+            $user = User::create($request->all());
+            
+            $role = Role::findOrFail($request->role_id);
+            $user->assignRole($role);
+            // Procesar miembros familiares - MÉTODO CORREGIDO
+            $familyMembersData = $request->input('family_members');
+        
+            if($familyMembersData && is_array($familyMembersData)) {
+                foreach($familyMembersData as $familyMember) {
+                    if(isset($familyMember['name']) && 
+                        isset($familyMember['occupation']) && 
+                        isset($familyMember['age']) && 
+                        !empty($familyMember['name']) && 
+                        !empty($familyMember['occupation'])) {
+                    
+                    FamilyMember::create([
+                        'user_id' => $user->id,
+                        'name' => trim($familyMember['name']),
+                        'age' => (int)$familyMember['age'],
+                        'occupation' => trim($familyMember['occupation']),
+                        'relationship' => isset($familyMember['relationship']) && !empty($familyMember['relationship']) 
+                                        ? trim($familyMember['relationship']) 
+                                        : null
+                    ]);
+                }
+            } 
+        }
+
+        DB::commit();
+
         return response()->json([
-            "message" => 200
+            "message" => 200,
+            "message_text" => "Usuario registrado correctamente"
         ]);
 
+    } catch (\Exception $e) {
+        DB::rollback();
+        
+        return response()->json([
+            "message" => 500,
+            "message_text" => "Error al registrar el usuario: " . $e->getMessage()
+        ]);
     }
+}
 
     /**
      * Display the specified resource.
@@ -90,10 +142,10 @@ class StaffsController extends Controller
     public function show(string $id)
     {
         $this->authorize('view',User::class);
-        $user = User::findOrFail($id);
+        $user = User::with('familyMembers')->findOrFail($id);
 
         return response()->json([
-            "user" => UserResource::make($user), 
+            "user" => UserResource::make($user),
         ]);
     }
 
@@ -112,7 +164,20 @@ class StaffsController extends Controller
             ]);
         }
 
-        $user = User::findOrFail($id);
+        if($request->carnet){
+            $users_carnet = User::where("id","<>",$id)->where("carnet",$request->carnet)->first();
+            if($users_carnet){
+                return response()->json([
+                    "message" => 403,
+                    "message_text" => "EL USUARIO CON ESTE CARNET YA EXISTE"
+                ]);
+            }
+        }
+
+        try {
+            DB::beginTransaction();
+
+            $user = User::findOrFail($id);
 
         if($request->hasFile("imagen")){
             if($user->avatar){
@@ -137,13 +202,46 @@ class StaffsController extends Controller
         if($request->role_id && $request->role_id != $user->roles()->first()->id){
             $role_old = Role::findOrFail($user->roles()->first()->id);
             $user->removeRole($role_old);
-    
+
             $role_new = Role::findOrFail($request->role_id);
             $user->assignRole($role_new);
         }
-        return response()->json([
-            "message" => 200
-        ]);
+        
+        // Actualizar miembros familiares
+            if($request->has('family_members')) {
+                // Eliminar miembros familiares existentes
+                $user->familyMembers()->delete();
+
+                // Crear nuevos miembros familiares
+                if(is_array($request->family_members)) {
+                    foreach($request->family_members as $familyMember) {
+                        if(!empty($familyMember['name']) && !empty($familyMember['occupation']) && isset($familyMember['age'])) {
+                            FamilyMember::create([
+                                'user_id' => $user->id,
+                                'name' => $familyMember['name'],
+                                'age' => (int)$familyMember['age'],
+                                'occupation' => $familyMember['occupation'],
+                                'relationship' => $familyMember['relationship'] ?? null
+                            ]);
+                        }
+                    }
+                }
+            }
+
+            DB::commit();
+
+            return response()->json([
+                "message" => 200,
+                "message_text" => "Usuario actualizado correctamente"
+            ]);
+
+        } catch (\Exception $e) {
+            DB::rollback();
+            return response()->json([
+                "message" => 500,
+                "message_text" => "Error al actualizar el usuario: " . $e->getMessage()
+            ]);
+        }
     }
 
     /**

@@ -31,15 +31,13 @@ class DoctorsController extends Controller
         $this->authorize('viewAnyDoctor',Doctor::class);
         $search = $request->search;
 
-        $users = User::where(DB::raw("CONCAT(users.name,' ',IFNULL(users.surname,''),' ',users.email)"),"like","%".$search."%")
-                        // "name","like","%".$search."%"
-                        // ->orWhere("surname","like","%".$search."%")
-                        // ->orWhere("email","like","%".$search."%")
-                        ->orderBy("id","desc")
-                        ->whereHas("roles",function($q){
-                            $q->where("name","like","%DOCTOR%");
-                        })
-                        ->get();
+        $users = User::with('room')
+            ->where(DB::raw("CONCAT(users.name,' ',IFNULL(users.surname,''),' ',users.email)"),"like","%".$search."%")
+            ->orderBy("id","desc")
+            ->whereHas("roles",function($q){
+                $q->where("name","like","%DOCTOR%");
+            })
+            ->get();
 
         return response()->json([
             "users" => UserCollection::make($users),
@@ -253,10 +251,11 @@ class DoctorsController extends Controller
         $request->request->add(["birth_date" => Carbon::parse($date_clean)->format("Y-m-d h:i:s")]);
 
         // $request->request->add(["birth_date" => Carbon::parse($request->birth_date, 'GMT')->format("Y-m-d h:i:s")]);
+        /*
         $cachedRecord = Redis::get('profile_doctor_#'.$id);
         if(isset($cachedRecord)) {
             Redis::del('profile_doctor_#'.$id);
-        }
+        }*/
         $user->update($request->all());
 
         if($request->role_id != $user->roles()->first()->id){
@@ -288,8 +287,20 @@ class DoctorsController extends Controller
         //     }
         // }
 
+        $this->updateAttentionHours($request, $id);
 
+        return response()->json([
+            "message" => 200
+        ]);
 
+    }
+
+    public function updateAttentionHours(Request $request, string $id)
+    {
+        $this->authorize('updateDoctor',Doctor::class);
+        $schedule_hours = json_decode($request->schedule_hours,1);
+
+        $user = User::findOrFail($id);
 
         // VAMOS A COMPROBAR SI TODO SIGUE IGUAL O SI SE HA BORRADO ALGUN DIA
         foreach ($user->schedule_days as $key => $schedule_day) {
@@ -392,6 +403,7 @@ class DoctorsController extends Controller
 
     }
 
+
     /**
      * Remove the specified resource from storage.
      */
@@ -423,7 +435,7 @@ class DoctorsController extends Controller
 
     public function viewRoomById($id)
     {
-        $this->authorize('list_rooms', Doctor::class);
+        $this->authorize('viewRooms', Doctor::class);
 
         $room = Room::with('user:id,id,name,surname,email')->find($id);
 
@@ -460,7 +472,7 @@ class DoctorsController extends Controller
 
     public function updateRoom(Request $request, string $id)
     {
-        $this->authorize('edit_room', Doctor::class);
+        $this->authorize('updateRoom', Doctor::class);
 
         // Validar los datos
         $validated = $request->validate([

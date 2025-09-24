@@ -41,6 +41,8 @@ Route::group([
     Route::post('/me', [AuthController::class, 'me'])->name('me');
     Route::post('/list', [AuthController::class, 'list']);
     Route::post('/reg', [AuthController::class, 'reg']);
+    Route::post('/verify-otp', [AuthController::class, 'verifyOtp'])->name('verify-otp');
+    Route::post('/resend-otp', [AuthController::class, 'resendOtp'])->name('resend-otp');
 });
 
 Route::group([
@@ -49,7 +51,7 @@ Route::group([
     Route::resource("roles", RolesController::class);
 
     Route::get("staffs/config", [StaffsController::class, "config"]);
-    Route::post("staffs/{id}", [StaffsController::class, ""]);
+    Route::post("staffs/{id}", [StaffsController::class, "update"]);
     Route::resource("staffs", StaffsController::class);
     //
     Route::resource("specialities", SpecialityController::class);
@@ -57,6 +59,7 @@ Route::group([
     Route::get("doctors/profile/{id}", [DoctorsController::class, "profile"]);
     Route::get("doctors/config", [DoctorsController::class, "config"]);
     Route::post("doctors/{id}", [DoctorsController::class, "update"]);
+    Route::post("doctors/attention-hours/{id}", [DoctorsController::class, "updateAttentionHours"]);
     Route::resource("doctors", DoctorsController::class);
     //
     Route::get("doctors/rooms/view", [DoctorsController::class, "viewRooms"]);
@@ -70,14 +73,18 @@ Route::group([
     Route::post("patients/{id}", [PatientController::class, ""]);
     Route::resource("patients", PatientController::class);
     //
+
     Route::get("appointmet/config", [AppointmentController::class, "config"]);
     Route::get("appointmet/patient", [AppointmentController::class, "query_patient"]);
     Route::post("appointmet/filter", [AppointmentController::class, "filter"]);
     Route::post("appointmet/calendar", [AppointmentController::class, "calendar"]);
     Route::resource("appointmet", AppointmentController::class)->middleware(\App\Http\Middleware\AuditLogMiddleware::class);
+    Route::resource("appointmet", AppointmentController::class);
+    Route::post('appointmet/filter-day', [AppointmentController::class, 'filterDay']);
+    Route::get("appointmet/patient/{patient_id}", [AppointmentController::class, "viewAppointmentByPatientId"]);
 
     Route::get('subjects/degree-program/{degree_program_id}', [AppointmentController::class, 'viewSubjectsByDegreeProgram']);
-    Route::get('subjects/{user_id}', [AppointmentController::class, 'viewSubjects']);
+    Route::get('subjects/{patient_id}', [AppointmentController::class, 'viewSubjects']);
 
     Route::resource("appointmet-attention", AppointmentAttentioncontroller::class);
 
@@ -100,6 +107,26 @@ Route::group([
     Route::get('analytics/reports/appointments/by-modality', [AppointmentsReportsController::class, 'byModality']);
     Route::get('analytics/reports/appointments/by-hour', [AppointmentsReportsController::class, 'byHour']);
 
+
+    //Route::get("dashboard/doctor",[DashboardKpiController::class,"dashboard_doctor"]);
+    //Route::post('dashboard/doctor', [DashboardController::class, 'dashboard_doctor']);
+    Route::match(['get', 'post'], 'dashboard/doctor', [DashboardKpiController::class, 'dashboard_doctor']);
+    Route::get("dashboard/config", [DashboardKpiController::class, "config"]);
+    Route::post("dashboard/doctor-year", [DashboardKpiController::class, "dashboard_doctor_year"]);
+
+    // NUEVA RUTA PARA PACIENTE - ESTUDIANTE
+    Route::get("dashboard/paciente", [DashboardKpiController::class, "dashboard_paciente"]);
+
+    //notificaciones
+    Route::get('/notificaciones', function () {
+        return response()->json(auth()->user()->notifications);
+    });
+
+    Route::get('/notificaciones/no-leidas', function () {
+        return response()->json(auth()->user()->unreadNotifications);
+    });
+
+    Route::put("notification/{notification_id}", [AppointmentController::class, "editNotificaction"]);
 });
 // Ruta de usuarios registrados (ahora protegida)
 
@@ -118,7 +145,7 @@ Route::group([
     Route::get('usuarios-registrados', [UsuariosRegistradosController::class, 'index'])->middleware('role:Super-Admin');
     Route::get('usuarios-registrados/export/csv', [UsuariosRegistradosController::class, 'exportCsv'])->middleware('role:Super-Admin');
     Route::get('usuarios-registrados/export/xlsx', [UsuariosRegistradosController::class, 'exportXlsx'])->middleware('role:Super-Admin');
-    Route::get('appointment/productivity/export-xlsx',[AppointmentsReportsController::class, 'exportProductivityXlsx'])->middleware('role:Super-Admin');
+    Route::get('appointment/productivity/export-xlsx', [AppointmentsReportsController::class, 'exportProductivityXlsx'])->middleware('role:Super-Admin');
     Route::get('appointment/exportSpecialityXlsx', [AppointmentsReportsController::class, 'exportSpecialityXlsx'])->middleware('role:Super-Admin');
     Route::get('appointment/exportFranjaXlsx', [AppointmentsReportsController::class, 'exportFranjaXlsx'])->middleware('role:Super-Admin');
     Route::get('appointment/modality', [AppointmentsReportsController::class, 'exportModalityXlsx'])->middleware('role:Super-Admin');

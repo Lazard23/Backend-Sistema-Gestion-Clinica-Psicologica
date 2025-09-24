@@ -30,6 +30,12 @@ class AppointmentResource extends JsonResource
                     "full_name" => $this->resource->patient->name . ' ' . $this->resource->patient->surname,
                     "mobile" => $this->resource->patient->mobile,
                     "email" => $this->resource->patient->email,
+                    "carnet" => $this->resource->patient->carnet,
+                    "role_name" => $this->resource->patient->roles->first()->name,
+                    "birth_date" => $this->resource->patient->birth_date ? Carbon::parse($this->resource->patient->birth_date)->format("Y/m/d") : NULL,
+                    "gender" => $this->resource->patient->gender,
+                    "address" => $this->resource->patient->address
+
                 ] : NULL,
             "date_appointment" => $this->resource->date_appointment,
             "date_appointment_format" => Carbon::parse($this->resource->date_appointment)->format("Y-m-d"),
@@ -61,7 +67,9 @@ class AppointmentResource extends JsonResource
             ]: NULL,
             "modality_id" => $this->resource->modality_id,
             "status" => $this->resource->status,
+            "date_attention" => $this->resource->date_attention,
             "created_at" => $this->resource->created_at->format("Y-m-d h:i A"),
+            "updated_at" => $this->resource->updated_at->format("Y-m-d h:i A"),
         ];
     }
 }
