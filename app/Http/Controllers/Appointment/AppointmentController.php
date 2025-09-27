@@ -301,6 +301,40 @@ class AppointmentController extends Controller
     }
 
     /**
+     * Guardar materias para un estudiante
+     */
+    public function storeSubjects(Request $request)
+    {
+       $subjects = $request->subjects ?? [];
+
+        if ($request->subjects_are_different && count($subjects) > 0) {
+            // Crear nuevo grupo de materias
+            $groupId = DB::table('group_sequence')->insertGetId([
+                'created_at' => now(),
+                'modality_id' => $request->modality,
+                'academic_cycle' => $request->academic_cycle
+            ]);
+
+            foreach ($subjects as $subject) {
+                SubjectUser::create([
+                    'group_id' => $groupId,
+                    'user_id' => $request->patient_id,
+                    'subject_id' => $subject['id'],
+                ]);
+            }
+
+            return response()->json([
+                "message" => "Materias registradas correctamente",
+                "group_id" => $groupId,
+            ], 201);
+        }
+
+        return response()->json([
+            "message" => "Materias iguales a las anteriores, no se realizaron cambios",
+        ], 403);
+    }
+
+    /**
      * Display the specified resource.
      */
     public function show(string $id)
