@@ -11,6 +11,7 @@ use App\Http\Controllers\Dashboard\DashboardKpiController;
 use App\Http\Controllers\Admin\Doctor\SpecialityController;
 use App\Http\Controllers\Appointment\AppointmentController;
 use App\Http\Controllers\Appointment\AppointmentAttentioncontroller;
+use App\Http\Controllers\ReporteController;
 
 /*
 |--------------------------------------------------------------------------
@@ -114,5 +115,8 @@ Route::group([
 
     // NUEVA RUTA PARA FUNCIONARIO - ADMINISTRATIVO citas y atenciones
     Route::get("dashboard/funcionario", [DashboardKpiController::class, "dashboard_funcionario"]);
+
+    //RUTA PARA REPORTE DE CICLOS
+    Route::get('/export-excel', [ReporteController::class, 'exportar']);
 
 });
