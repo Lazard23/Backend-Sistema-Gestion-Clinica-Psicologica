@@ -92,6 +92,12 @@ MAIL_FROM_ADDRESS="notificaciones@pruebas.com" (este correo puede ser cualquuier
 MAIL_FROM_NAME="Sistema de autenticación" (puede cambiar el nombre)
 ```
 
+11. Instalar laravel excel:
+
+```
+composer require maatwebsite/excel
+```
+
 ---
 
 ## Notas finales
