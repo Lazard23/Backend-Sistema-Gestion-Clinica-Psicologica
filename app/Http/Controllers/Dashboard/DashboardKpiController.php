@@ -582,7 +582,7 @@ class DashboardKpiController extends Controller
             'year'                        => $year,
             'month'                       => $month,
             'appointments_stats'          => $appointmentsStats,
-            'appointments_by_school_month'=> $appointmentsBySchool, 
+            //'appointments_by_school_month'=> $appointmentsBySchool, 
             'appointments_by_modality_month'=> $appointmentsByModality,
             'gender_stats'                  => $genderStats,       //male, female} (pacientes únicos)
             'gender_stats_detail'           => $genderRows,  
