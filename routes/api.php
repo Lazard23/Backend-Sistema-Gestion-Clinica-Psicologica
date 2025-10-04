@@ -11,6 +11,7 @@ use App\Http\Controllers\Dashboard\DashboardKpiController;
 use App\Http\Controllers\Admin\Doctor\SpecialityController;
 use App\Http\Controllers\Appointment\AppointmentController;
 use App\Http\Controllers\Appointment\AppointmentAttentioncontroller;
+use App\Http\Controllers\Admin\Doctor\AcademicCycleController;
 
 /*
 |--------------------------------------------------------------------------
@@ -113,4 +114,9 @@ Route::group([
     });
 
     Route::put("notification/{notification_id}",[AppointmentController::class,"editNotificaction"]);
+
+    // Ciclos académicos
+    Route::get('academic-cycles/active', [AcademicCycleController::class, 'getActiveCycle']); // Obtener ciclo activo
+    Route::post('academic-cycles', [AcademicCycleController::class, 'store']);                // Crear ciclo
+    Route::get('academic-cycles', [AcademicCycleController::class, 'index']);                 // Listar ciclos
 });
