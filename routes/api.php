@@ -11,6 +11,7 @@ use App\Http\Controllers\Dashboard\DashboardKpiController;
 use App\Http\Controllers\Admin\Doctor\SpecialityController;
 use App\Http\Controllers\Appointment\AppointmentController;
 use App\Http\Controllers\Appointment\AppointmentAttentioncontroller;
+use App\Http\Controllers\ReporteController;
 use App\Http\Controllers\Admin\Doctor\AcademicCycleController;
 
 /*
@@ -79,6 +80,7 @@ Route::group([
     Route::post("appointmet/calendar",[AppointmentController::class,"calendar"]);
     Route::resource("appointmet",AppointmentController::class);
     Route::post('appointmet/filter-day', [AppointmentController::class, 'filterDay']);
+    Route::post('appointmet/filter-doctor', [AppointmentController::class, 'filterByDoctor']);
     Route::get("appointmet/patient/{patient_id}",[AppointmentController::class,"viewAppointmentByPatientId"]);
 
     Route::get('subjects/degree-program/{degree_program_id}', [AppointmentController::class, 'viewSubjectsByDegreeProgram']);
@@ -115,7 +117,13 @@ Route::group([
 
     Route::put("notification/{notification_id}",[AppointmentController::class,"editNotificaction"]);
 
-    // Ciclos académicos
+    // NUEVA RUTA PARA FUNCIONARIO - ADMINISTRATIVO citas y atenciones
+    Route::get("dashboard/funcionario", [DashboardKpiController::class, "dashboard_funcionario"]);
+
+    //RUTA PARA REPORTE DE CICLOS
+    Route::get('/export-excel', [ReporteController::class, 'exportar']);
+
+     // Ciclos académicos
     Route::get('academic-cycles/active', [AcademicCycleController::class, 'getActiveCycle']); // Obtener ciclo activo
     Route::post('academic-cycles', [AcademicCycleController::class, 'store']);                // Crear ciclo
     Route::get('academic-cycles', [AcademicCycleController::class, 'index']);                 // Listar ciclos
