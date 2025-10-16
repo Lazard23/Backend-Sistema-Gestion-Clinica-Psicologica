@@ -323,6 +323,11 @@ class AppointmentController extends Controller
                 ]);
             }
 
+            // Marcar que el estudiante ya actualizó sus materias
+            $user = User::find($request->patient_id);
+            $user->subjects_updated_for_cycle = true;
+            $user->save();
+
             return response()->json([
                 "message" => "Materias registradas correctamente",
                 "group_id" => $groupId,
@@ -467,6 +472,15 @@ class AppointmentController extends Controller
                     ];
                 });
             }
+        }
+
+         if (!$user->subjects_updated_for_cycle) {
+            return response()->json([
+                'is_student' => true,
+                'subjects' => [],
+                'needs_update' => true,
+                'message' => 'Debe actualizar sus materias para el nuevo ciclo académico'
+            ]);
         }
 
         return response()->json([

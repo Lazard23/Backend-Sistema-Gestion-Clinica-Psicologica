@@ -33,6 +33,11 @@ class CheckCycleEnd extends Command
             $students = User::role('Estudiante', 'api')->get();
 
             foreach ($students as $student) {
+                // Marcar que el estudiante necesita actualizar materias
+                $student->subjects_updated_for_cycle = false;
+                $student->current_cycle_id = $activeCycle->id;
+                $student->save();
+
                 // Enviar notificación
                 $student->notify(new AcademicCycleNotification(
                     $activeCycle->cycle_type,
