@@ -117,6 +117,8 @@ Route::group([
 
     Route::put("notification/{notification_id}",[AppointmentController::class,"editNotificaction"]);
 
+    Route::post("students/upload-enrollment-receipt", [AppointmentController::class, "uploadEnrollmentReceipt"]);
+    
     // NUEVA RUTA PARA FUNCIONARIO - ADMINISTRATIVO citas y atenciones
     Route::get("dashboard/funcionario", [DashboardKpiController::class, "dashboard_funcionario"]);
 

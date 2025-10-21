@@ -26,6 +26,8 @@ use App\Http\Resources\User\UserResource;
 
 use function PHPSTORM_META\map;
 
+use Smalot\PdfParser\Parser; // Importa la clase Parser
+
 class AppointmentController extends Controller
 {
     /**
@@ -666,5 +668,34 @@ public function filterByDoctor(Request $request)
         }
 
         return response()->json(['status' => 'ok']);
+    }
+
+    public function uploadEnrollmentReceipt(Request $request)
+    {
+        // 1. Validar que se haya subido un archivo PDF
+        $request->validate([
+            'enrollment_pdf' => 'required|file|mimes:pdf|max:2048', // PDF de máximo 2MB
+        ]);
+
+        try {
+            // 2. Inicializar el parser y leer el archivo
+            $parser = new Parser();
+            $pdf = $parser->parseFile($request->file('enrollment_pdf')->path());
+            $text = $pdf->getText();
+
+            // 4. Devolver los datos en formato JSON
+            return response()->json([
+                'success' => true,
+                'data' => $text,
+            ]);
+
+        } catch (\Exception $e) {
+            // Manejar errores si el PDF no se puede leer o tiene un formato inesperado
+            return response()->json([
+                'success' => false,
+                'message' => 'No se pudo procesar el archivo PDF. Asegúrate de que el formato sea el correcto.',
+                'error' => $e->getMessage()
+            ], 422);
+        }
     }
 }
