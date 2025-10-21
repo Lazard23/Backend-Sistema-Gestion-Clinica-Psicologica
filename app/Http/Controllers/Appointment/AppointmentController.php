@@ -683,10 +683,52 @@ public function filterByDoctor(Request $request)
             $pdf = $parser->parseFile($request->file('enrollment_pdf')->path());
             $text = $pdf->getText();
 
-            // 4. Devolver los datos en formato JSON
+            // 3. Definir variables y expresiones regulares
+            $date1 = null;
+            $date2 = null;
+
+            // Regex para: "16 de 10 de 2025 - 9:39:05"
+            // Captura: (1:Día) de (2:Mes) de (3:Año) - (4:Tiempo)
+            $regex1 = '/(\d{1,2}) de (\d{1,2}) de (\d{4}) - (\d{1,2}:\d{2}:\d{2})/';
+
+            // Regex para: "16/10/2025, 21:39:07"
+            // Captura: (1:Día)/(2:Mes)/(3:Año), (4:Tiempo)
+            // Usamos \s* para flexibilidad por si hay espacios después de la coma
+            $regex2 = '/(\d{1,2})\/(\d{1,2})\/(\d{4}),\s*(\d{1,2}:\d{2}:\d{2})/';
+
+            // 4. Buscar y formatear la primera fecha
+            if (preg_match($regex1, $text, $matches1)) {
+                // $matches1 = [ "16 de 10 de 2025 - 9:39:05", "16", "10", "2025", "9:39:05" ]
+                // Creamos un string de fecha estándar YYYY-MM-DD HH:MM:SS
+                $dateString = "{$matches1[3]}-{$matches1[2]}-{$matches1[1]} {$matches1[4]}";
+                // Usamos Carbon para parsear y formatear correctamente (maneja ej. 9:39:05 -> 09:39:05)
+                $date1 = Carbon::parse($dateString)->format('Y-m-d H:i:s');
+            }
+
+            // 5. Buscar y formatear la segunda fecha
+            if (preg_match($regex2, $text, $matches2)) {
+                // $matches2 = [ "16/10/2025, 21:39:07", "16", "10", "2025", "21:39:07" ]
+                $dateString = "{$matches2[3]}-{$matches2[2]}-{$matches2[1]} {$matches2[4]}";
+                $date2 = Carbon::parse($dateString)->format('Y-m-d H:i:s');
+            }
+            
+            // 6. Validar si se encontró al menos una fecha
+            if (!$date1 && !$date2) {
+                 return response()->json([
+                    'success' => false,
+                    'message' => 'No se pudieron extraer las fechas del documento. El formato del PDF puede haber cambiado.',
+                    // 'raw_text' => $text // Descomenta esto si necesitas depurar el texto extraído
+                ], 422);
+            }
+
+            // 7. Devolver los datos en formato JSON
             return response()->json([
                 'success' => true,
-                'data' => $text,
+                'data' => [
+                    // Nombres sugeridos, puedes cambiarlos
+                    'fecha_emision' => $date1,  // Ej: "2025-10-16 09:39:05"
+                    'fecha_consulta' => $date2, // Ej: "2025-10-16 21:39:07"
+                ]
             ]);
 
         } catch (\Exception $e) {
@@ -695,7 +737,7 @@ public function filterByDoctor(Request $request)
                 'success' => false,
                 'message' => 'No se pudo procesar el archivo PDF. Asegúrate de que el formato sea el correcto.',
                 'error' => $e->getMessage()
-            ], 422);
+            ], 500); // 500 es más apropiado para un error de procesamiento del servidor
         }
     }
 }
