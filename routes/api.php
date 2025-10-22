@@ -116,6 +116,8 @@ Route::group([
 
     Route::put("notification/{notification_id}",[AppointmentController::class,"editNotificaction"]);
 
+    Route::post("students/upload-enrollment-receipt", [AppointmentController::class, "uploadEnrollmentReceipt"]);
+    
     // NUEVA RUTA PARA FUNCIONARIO - ADMINISTRATIVO citas y atenciones
     Route::get("dashboard/funcionario", [DashboardKpiController::class, "dashboard_funcionario"]);
 
@@ -126,4 +128,6 @@ Route::group([
     Route::get('academic-cycles/active', [AcademicCycleController::class, 'getActiveCycle']); // Obtener ciclo activo
     Route::post('academic-cycles', [AcademicCycleController::class, 'store']);                // Crear ciclo
     Route::get('academic-cycles', [AcademicCycleController::class, 'index']);                 // Listar ciclos
+    Route::put('academic-cycles/{id}', [AcademicCycleController::class, 'update']); // Actualizar ciclo
+    Route::delete('academic-cycles/{id}', [AcademicCycleController::class, 'destroy']); // Eliminar ciclo
 });
