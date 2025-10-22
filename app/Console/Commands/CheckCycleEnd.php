@@ -26,8 +26,8 @@ class CheckCycleEnd extends Command
         $today = Carbon::today();
 
         // Verificar si hoy es el día de fin de ciclo
-        if ($today->equalTo($activeCycle->end_date)) {
-            $this->info('¡Hoy finaliza el ciclo académico! Notificando estudiantes...');
+        if ($today->equalTo($activeCycle->start_date)) {
+            $this->info('¡Hoy inicia el ciclo académico! Notificando estudiantes...');
 
             // Obtener todos los estudiantes
             $students = User::role('Estudiante', 'api')->get();
@@ -53,7 +53,7 @@ class CheckCycleEnd extends Command
 
             $this->info("Se notificó a {$students->count()} estudiantes.");
         } else {
-            $this->info('Hoy no es el día de fin de ciclo.');
+            $this->info('Hoy no es el día de inicio de ciclo.');
         }
     }
 }

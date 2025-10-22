@@ -136,7 +136,10 @@ class AcademicCycleController extends Controller
     {
         $cycle = AcademicCycle::find($id);
         if (!$cycle) {
-            return response()->json(['success' => false, 'message' => 'Ciclo no encontrado'], 404);
+            return response()->json([
+                'success' => false,
+                'message' => 'Ciclo no encontrado'
+            ], 404);
         }
 
         $request->validate([
@@ -144,14 +147,64 @@ class AcademicCycleController extends Controller
             'end_date' => 'required|date|after:start_date',
         ]);
 
+        $startDate = new \DateTime($request->start_date);
+        $endDate = new \DateTime($request->end_date);
+        $today = new \DateTime();
+        $serverYear = (int) $today->format('Y');
+
+        // ⚙️ Validar que el ciclo pertenece al año actual del servidor
+        $cycleYear = (int) $startDate->format('Y');
+        if ($cycleYear !== $serverYear) {
+            return response()->json([
+                'success' => false,
+                'message' => "Solo se pueden modificar ciclos pertenecientes al año actual del servidor ({$serverYear})."
+            ], 422);
+        }
+
+        // Actualizar fechas
         $cycle->update([
-            'start_date' => $request->start_date,
-            'end_date' => $request->end_date,
+            'start_date' => $startDate->format('Y-m-d'),
+            'end_date' => $endDate->format('Y-m-d'),
         ]);
+
+        /**
+         * 🔁 Recalcular el ciclo activo:
+         *  1️⃣ Desactivar todos los ciclos primero
+         *  2️⃣ Buscar el ciclo correspondiente al año actual del servidor
+         *  3️⃣ Activar el ciclo cuya fecha cubra el día actual
+         *      (es decir: start_date <= hoy <= end_date)
+         *  4️⃣ Si ninguno cubre hoy, activar el ciclo más reciente anterior a hoy
+         */
+        AcademicCycle::query()->update(['is_active' => false]);
+
+        // 1️⃣ Buscar ciclo que cubra hoy dentro del año actual
+        $currentCycle = AcademicCycle::whereYear('start_date', $serverYear)
+            ->whereDate('start_date', '<=', $today)
+            ->whereDate('end_date', '>=', $today)
+            ->first();
+
+        // 2️⃣ Si no hay un ciclo que cubra el día actual,
+        //     buscar el ciclo más reciente que haya iniciado antes de hoy (del mismo año)
+        if (!$currentCycle) {
+            $currentCycle = AcademicCycle::whereYear('start_date', $serverYear)
+                ->whereDate('start_date', '<=', $today)
+                ->orderBy('start_date', 'desc')
+                ->first();
+        }
+
+        // 3️⃣ Activar el ciclo encontrado, si existe
+        if ($currentCycle) {
+            $currentCycle->update(['is_active' => true]);
+        }
+
+        // 4️⃣ Construir respuesta
+        $message = $currentCycle
+            ? "Fechas actualizadas correctamente. El ciclo {$this->getCycleName($currentCycle->cycle_type)} ({$currentCycle->start_date} - {$currentCycle->end_date}) es ahora el activo."
+            : "Fechas actualizadas correctamente. No hay un ciclo activo actualmente.";
 
         return response()->json([
             'success' => true,
-            'message' => 'Fechas del ciclo actualizadas correctamente',
+            'message' => $message,
             'data' => $cycle
         ]);
     }
