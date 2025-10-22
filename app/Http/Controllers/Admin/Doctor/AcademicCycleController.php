@@ -54,4 +54,43 @@ class AcademicCycleController extends Controller
         $cycles = AcademicCycle::orderBy('created_at', 'desc')->get();
         return response()->json(['data' => $cycles]);
     }
+
+    public function update(Request $request, $id)
+    {
+        $cycle = AcademicCycle::find($id);
+        if (!$cycle) {
+            return response()->json(['success' => false, 'message' => 'Ciclo no encontrado'], 404);
+        }
+
+        $request->validate([
+            'start_date' => 'required|date',
+            'end_date' => 'required|date|after:start_date',
+        ]);
+
+        $cycle->update([
+            'start_date' => $request->start_date,
+            'end_date' => $request->end_date,
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Fechas del ciclo actualizadas correctamente',
+            'data' => $cycle
+        ]);
+    }
+
+    public function destroy($id)
+    {
+        $cycle = AcademicCycle::find($id);
+        if (!$cycle) {
+            return response()->json(['success' => false, 'message' => 'Ciclo no encontrado'], 404);
+        }
+
+        $cycle->delete();
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Ciclo académico eliminado correctamente'
+        ]);
+    }
 }

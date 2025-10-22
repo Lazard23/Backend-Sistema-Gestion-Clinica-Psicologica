@@ -129,4 +129,6 @@ Route::group([
     Route::get('academic-cycles/active', [AcademicCycleController::class, 'getActiveCycle']); // Obtener ciclo activo
     Route::post('academic-cycles', [AcademicCycleController::class, 'store']);                // Crear ciclo
     Route::get('academic-cycles', [AcademicCycleController::class, 'index']);                 // Listar ciclos
+    Route::put('academic-cycles/{id}', [AcademicCycleController::class, 'update']); // Actualizar ciclo
+    Route::delete('academic-cycles/{id}', [AcademicCycleController::class, 'destroy']); // Eliminar ciclo
 });
