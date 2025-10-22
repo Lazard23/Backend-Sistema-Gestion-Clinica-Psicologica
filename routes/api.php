@@ -88,7 +88,7 @@ Route::group([
     Route::post("students/subjects", [AppointmentController::class, "storeSubjects"]);
 
     Route::resource("appointmet-attention",AppointmentAttentioncontroller::class);
-
+    Route::get('appointment-attention/patient-history/{patient_id}', [AppointmentAttentioncontroller::class, 'getPatientHistory']);
     //
     Route::get("faculties", [AppointmentController::class, "viewFaculties"]);
     Route::get("degreePrograms", [AppointmentController::class, "viewDegreePrograms"]);
