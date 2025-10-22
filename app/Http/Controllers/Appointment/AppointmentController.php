@@ -689,18 +689,20 @@ public function filterByDoctor(Request $request)
 
             // Regex para los dos posibles formatos de fecha
             $regex1 = '/(\d{1,2}) de (\d{1,2}) de (\d{4}) - (\d{1,2}:\d{2}:\d{2})/';
-            $regex2 = '/(\d{1,2})\/(\d{1,2})\/(\d{4}),\s*(\d{1,2}:\d{2}:\d{2})/';
+            $regex2 = '/(\d{1,2})\/(\d{1,2})\/(\d{4}),\s*(\d{1,2}:\d{2}:\d{2}\s*[AP]M)/';
+
+            \Log::info("Extraido {$text}");
 
             // Buscar y formatear la primera fecha
             if (preg_match($regex1, $text, $matches1)) {
-                $dateString = "{$matches1[3]}-{$matches1[2]}-{$matches1[1]} {$matches1[4]}";
-                $date1 = Carbon::parse($dateString);
+                $dateString = "{$matches1[1]}/{$matches1[2]}/{$matches1[3]} {$matches1[4]}";
+                $date1 = Carbon::createFromFormat('d/m/Y G:i:s', $dateString);
             }
 
             // Buscar y formatear la segunda fecha
             if (preg_match($regex2, $text, $matches2)) {
-                $dateString = "{$matches2[3]}-{$matches2[2]}-{$matches2[1]} {$matches2[4]}";
-                $date2 = Carbon::parse($dateString);
+                $dateString = "{$matches2[1]}/{$matches2[2]}/{$matches2[3]} {$matches2[4]}";
+                $date2 = Carbon::createFromFormat('m/d/Y g:i:s A', $dateString);
             }
 
             // 3️⃣ Si no hay ninguna fecha válida → false
