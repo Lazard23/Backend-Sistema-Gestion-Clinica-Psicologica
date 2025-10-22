@@ -7,6 +7,8 @@ use App\Models\AcademicCycle;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
 
+use Illuminate\Support\Facades\Artisan;
+
 class AcademicCycleController extends Controller
 {
     public function store(Request $request)
@@ -99,6 +101,8 @@ class AcademicCycleController extends Controller
             'end_date' => $endDate->format('Y-m-d'),
             'is_active' => true,
         ]);
+
+        Artisan::call('cycle:check-end');
 
         return response()->json([
             'success' => true,
@@ -201,6 +205,9 @@ class AcademicCycleController extends Controller
         $message = $currentCycle
             ? "Fechas actualizadas correctamente. El ciclo {$this->getCycleName($currentCycle->cycle_type)} ({$currentCycle->start_date} - {$currentCycle->end_date}) es ahora el activo."
             : "Fechas actualizadas correctamente. No hay un ciclo activo actualmente.";
+
+
+        Artisan::call('cycle:check-end');
 
         return response()->json([
             'success' => true,
