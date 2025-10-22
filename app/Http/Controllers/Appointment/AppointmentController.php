@@ -17,6 +17,7 @@ use App\Models\Patient\SubjectUser;
 use App\Models\User;
 use \App\Models\Doctor\Room;
 use App\Notifications\AppointmentInternNotification;
+use App\Models\AcademicCycle;
 
 use App\Models\Doctor\DoctorScheduleDay;
 use App\Models\Doctor\DoctorScheduleJoinHour;
@@ -672,72 +673,92 @@ public function filterByDoctor(Request $request)
 
     public function uploadEnrollmentReceipt(Request $request)
     {
-        // 1. Validar que se haya subido un archivo PDF
+        // 1️⃣ Validar archivo
         $request->validate([
-            'enrollment_pdf' => 'required|file|mimes:pdf|max:2048', // PDF de máximo 2MB
+            'enrollment_pdf' => 'required|file|mimes:pdf|max:2048',
         ]);
 
         try {
-            // 2. Inicializar el parser y leer el archivo
+            // 2️⃣ Parsear PDF
             $parser = new Parser();
             $pdf = $parser->parseFile($request->file('enrollment_pdf')->path());
             $text = $pdf->getText();
 
-            // 3. Definir variables y expresiones regulares
             $date1 = null;
             $date2 = null;
 
-            // Regex para: "16 de 10 de 2025 - 9:39:05"
-            // Captura: (1:Día) de (2:Mes) de (3:Año) - (4:Tiempo)
+            // Regex para los dos posibles formatos de fecha
             $regex1 = '/(\d{1,2}) de (\d{1,2}) de (\d{4}) - (\d{1,2}:\d{2}:\d{2})/';
-
-            // Regex para: "16/10/2025, 21:39:07"
-            // Captura: (1:Día)/(2:Mes)/(3:Año), (4:Tiempo)
-            // Usamos \s* para flexibilidad por si hay espacios después de la coma
             $regex2 = '/(\d{1,2})\/(\d{1,2})\/(\d{4}),\s*(\d{1,2}:\d{2}:\d{2})/';
 
-            // 4. Buscar y formatear la primera fecha
+            // Buscar y formatear la primera fecha
             if (preg_match($regex1, $text, $matches1)) {
-                // $matches1 = [ "16 de 10 de 2025 - 9:39:05", "16", "10", "2025", "9:39:05" ]
-                // Creamos un string de fecha estándar YYYY-MM-DD HH:MM:SS
                 $dateString = "{$matches1[3]}-{$matches1[2]}-{$matches1[1]} {$matches1[4]}";
-                // Usamos Carbon para parsear y formatear correctamente (maneja ej. 9:39:05 -> 09:39:05)
-                $date1 = Carbon::parse($dateString)->format('Y-m-d H:i:s');
+                $date1 = Carbon::parse($dateString);
             }
 
-            // 5. Buscar y formatear la segunda fecha
+            // Buscar y formatear la segunda fecha
             if (preg_match($regex2, $text, $matches2)) {
-                // $matches2 = [ "16/10/2025, 21:39:07", "16", "10", "2025", "21:39:07" ]
                 $dateString = "{$matches2[3]}-{$matches2[2]}-{$matches2[1]} {$matches2[4]}";
-                $date2 = Carbon::parse($dateString)->format('Y-m-d H:i:s');
-            }
-            
-            // 6. Validar si se encontró al menos una fecha
-            if (!$date1 && !$date2) {
-                 return response()->json([
-                    'success' => false,
-                    'message' => 'No se pudieron extraer las fechas del documento. El formato del PDF puede haber cambiado.',
-                    // 'raw_text' => $text // Descomenta esto si necesitas depurar el texto extraído
-                ], 422);
+                $date2 = Carbon::parse($dateString);
             }
 
-            // 7. Devolver los datos en formato JSON
+            // 3️⃣ Si no hay ninguna fecha válida → false
+            if (!$date1 && !$date2) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'No se encontraron fechas válidas en el comprobante.',
+                    'valid' => false
+                ]);
+            }
+
+            // 4️⃣ Buscar el ciclo activo
+            $activeCycle = AcademicCycle::where('is_active', true)->first();
+
+            if (!$activeCycle) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'No hay ciclo académico activo configurado.',
+                    'valid' => false
+                ]);
+            }
+
+            $start = Carbon::parse($activeCycle->start_date)->startOfDay();
+            $end = Carbon::parse($activeCycle->end_date)->endOfDay();
+
+            // 5️⃣ Verificar si alguna fecha está dentro del rango del ciclo
+            $validInRange = false;
+
+            if ($date1 && $date1->between($start, $end)) {
+                $validInRange = true;
+            }
+
+            if ($date2 && $date2->between($start, $end)) {
+                $validInRange = true;
+            }
+
+            // 6️⃣ Retornar resultado
             return response()->json([
                 'success' => true,
                 'data' => [
-                    // Nombres sugeridos, puedes cambiarlos
-                    'fecha_emision' => $date1,  // Ej: "2025-10-16 09:39:05"
-                    'fecha_consulta' => $date2, // Ej: "2025-10-16 21:39:07"
+                    'success' => true,
+                    'isDateValid' => $validInRange,
+                    'fecha_emision' => $date1 ? $date1->format('Y-m-d H:i:s') : null,
+                    'fecha_consulta' => $date2 ? $date2->format('Y-m-d H:i:s') : null,
+                    'ciclo_activo' => [
+                        'inicio' => $activeCycle->start_date,
+                        'fin' => $activeCycle->end_date,
+                    ]
                 ]
             ]);
 
         } catch (\Exception $e) {
-            // Manejar errores si el PDF no se puede leer o tiene un formato inesperado
             return response()->json([
                 'success' => false,
-                'message' => 'No se pudo procesar el archivo PDF. Asegúrate de que el formato sea el correcto.',
-                'error' => $e->getMessage()
-            ], 500); // 500 es más apropiado para un error de procesamiento del servidor
+                'message' => 'Error al procesar el archivo PDF.',
+                'error' => $e->getMessage(),
+                'valid' => false
+            ], 500);
         }
     }
 }
