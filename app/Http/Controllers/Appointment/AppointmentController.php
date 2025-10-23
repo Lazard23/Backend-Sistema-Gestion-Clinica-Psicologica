@@ -29,6 +29,8 @@ use function PHPSTORM_META\map;
 
 use Smalot\PdfParser\Parser; // Importa la clase Parser
 
+use Illuminate\Support\Facades\Log; // Added for logging
+
 class AppointmentController extends Controller
 {
     /**
@@ -591,13 +593,11 @@ class AppointmentController extends Controller
 
     public function uploadEnrollmentReceipt(Request $request)
     {
-        // 1️⃣ Validar archivo
         $request->validate([
             'enrollment_pdf' => 'required|file|mimes:pdf|max:2048',
         ]);
 
         try {
-            // 2️⃣ Parsear PDF
             $parser = new Parser();
             $pdf = $parser->parseFile($request->file('enrollment_pdf')->path());
             $text = $pdf->getText();
@@ -609,21 +609,19 @@ class AppointmentController extends Controller
             $regex1 = '/(\d{1,2}) de (\d{1,2}) de (\d{4}) - (\d{1,2}:\d{2}:\d{2})/';
             $regex2 = '/(\d{1,2})\/(\d{1,2})\/(\d{4}),\s*(\d{1,2}:\d{2}:\d{2}\s*[AP]M)/';
 
-            \Log::info("Extraido {$text}");
+            \Log::info("Texto extraído: {$text}");
 
-            // Buscar y formatear la primera fecha
+            // Buscar y formatear las fechas
             if (preg_match($regex1, $text, $matches1)) {
                 $dateString = "{$matches1[1]}/{$matches1[2]}/{$matches1[3]} {$matches1[4]}";
                 $date1 = Carbon::createFromFormat('d/m/Y G:i:s', $dateString);
             }
 
-            // Buscar y formatear la segunda fecha
             if (preg_match($regex2, $text, $matches2)) {
                 $dateString = "{$matches2[1]}/{$matches2[2]}/{$matches2[3]} {$matches2[4]}";
                 $date2 = Carbon::createFromFormat('m/d/Y g:i:s A', $dateString);
             }
 
-            // 3️⃣ Si no hay ninguna fecha válida → false
             if (!$date1 && !$date2) {
                 return response()->json([
                     'success' => false,
@@ -632,7 +630,7 @@ class AppointmentController extends Controller
                 ]);
             }
 
-            // 4️⃣ Buscar el ciclo activo
+            // Buscar el ciclo activo
             $activeCycle = AcademicCycle::where('is_active', true)->first();
 
             if (!$activeCycle) {
@@ -646,7 +644,6 @@ class AppointmentController extends Controller
             $start = Carbon::parse($activeCycle->start_date)->startOfDay();
             $end = Carbon::parse($activeCycle->end_date)->endOfDay();
 
-            // 5️⃣ Verificar si alguna fecha está dentro del rango del ciclo
             $validInRange = false;
 
             if ($date1 && $date1->between($start, $end)) {
@@ -657,7 +654,9 @@ class AppointmentController extends Controller
                 $validInRange = true;
             }
 
-            // 6️⃣ Retornar resultado
+            // ✅ EXTRAER INFORMACIÓN ADICIONAL DEL PDF
+            $extractedData = $this->extractPdfData($text);
+
             return response()->json([
                 'success' => true,
                 'data' => [
@@ -668,11 +667,16 @@ class AppointmentController extends Controller
                     'ciclo_activo' => [
                         'inicio' => $activeCycle->start_date,
                         'fin' => $activeCycle->end_date,
-                    ]
+                    ],
+                    // ✅ Datos extraídos del PDF
+                    'carrera' => $extractedData['career_name'] ?? null,
+                    'modalidad' => $extractedData['modality_name'] ?? null,
+                    'materias' => $extractedData['subjects'] ?? [],
                 ]
             ]);
 
         } catch (\Exception $e) {
+            \Log::error('Error procesando PDF: ' . $e->getMessage());
             return response()->json([
                 'success' => false,
                 'message' => 'Error al procesar el archivo PDF.',
@@ -680,5 +684,98 @@ class AppointmentController extends Controller
                 'valid' => false
             ], 500);
         }
+    }
+
+    /**
+     * Extraer datos del PDF de inscripción
+     */
+    private function extractPdfData($text)
+    {
+        $data = [
+            'career_name' => null,
+            'modality_name' => null,
+            'subjects' => []
+        ];
+
+        $careerKeywords = [
+            // Keyword(s)         => Official Name
+            'Sistemas Informáticos' => 'Ingeniería de Sistemas Informáticos',
+            'Sistemas Inf'          => 'Ingeniería de Sistemas Informáticos',
+            'Eléctrica'             => 'Ingeniería Eléctrica',
+            'Industrial'            => 'Ingeniería Industrial',
+            'Civil'                 => 'Ingeniería Civil',
+            'Arquitectura'          => 'Arquitectura',
+            'Mecánica'              => 'Ingeniería Mecánica',
+            'Computación'           => 'Ingeniería en Computación',
+            'Mecatrónica'           => 'Ingeniería Mecatrónica',
+        ];
+
+        // Convert PDF text to lowercase once for case-insensitive comparison
+        $lowerText = mb_strtolower($text, 'UTF-8');
+
+        // Buscar carrera por keywords
+        foreach ($careerKeywords as $keyword => $careerName) {
+            // Use mb_stripos for case-insensitive search that handles accents
+            if (mb_stripos($lowerText, mb_strtolower($keyword, 'UTF-8')) !== false) {
+                $data['career_name'] = $careerName;
+                \Log::info('Career Name Found via Keyword:', ['keyword' => $keyword, 'career' => $careerName]);
+                break;
+            }
+        }
+
+        if (is_null($data['career_name'])) {
+            \Log::warning('No Career Keyword matched in the PDF text.');
+        }
+
+        // Extraer modalidad
+        if (preg_match('/(Distancia|Presencial)/i', $text, $modalityMatch)) {
+            $data['modality_name'] = trim($modalityMatch[1]);
+        } else {
+            \Log::warning('Modality Name Regex did NOT match.');
+        }
+
+        // Extraer códigos y nombres de materias
+        // Patrón: Código de 6 caracteres seguido de número, nombre (sin números), número Uv, y "Teorico"
+        // Adjusting regex slightly to better capture multi-line names before the UV number
+         preg_match_all('/([A-Z]{3}\d{3})\s+\d+\s+((?:[^\n\d]+\s*)+?)\s+\d+\s+Teorico/i', $text, $subjectMatches, PREG_SET_ORDER);
+
+
+        if (empty($subjectMatches)) {
+             \Log::warning('Subject Regex did NOT find any matches.');
+             if (preg_match_all('/^([A-Z]{3}\d{3})/m', $text, $codeOnlyMatches)) {
+                 \Log::info('Fallback: Found subject codes only:', ['codes' => $codeOnlyMatches[1]]);
+                 foreach(array_unique($codeOnlyMatches[1]) as $code){
+                      $data['subjects'][] = ['code' => $code, 'name' => null]; // No name extracted in fallback
+                 }
+             }
+
+        } else {
+             foreach ($subjectMatches as $match) {
+                 $code = trim($match[1]);
+                 $name = trim(preg_replace('/\s+/', ' ', $match[2]));
+                 $name = preg_replace('/\s+\d+\s*$/', '', $name);
+
+
+                 // Avoid adding duplicates if the regex somehow matches twice
+                 $alreadyAdded = false;
+                 foreach ($data['subjects'] as $existingSubject) {
+                     if ($existingSubject['code'] === $code) {
+                         $alreadyAdded = true;
+                         break;
+                     }
+                 }
+                 if (!$alreadyAdded) {
+                     $data['subjects'][] = [
+                         'code' => $code,
+                         'name' => $name
+                     ];
+                 }
+             }
+        }
+
+
+        \Log::info('Final Extracted Data:', $data); // Log the final result
+
+        return $data;
     }
 }
