@@ -11,6 +11,8 @@ use App\Http\Controllers\Dashboard\DashboardKpiController;
 use App\Http\Controllers\Admin\Doctor\SpecialityController;
 use App\Http\Controllers\Appointment\AppointmentController;
 use App\Http\Controllers\Appointment\AppointmentAttentioncontroller;
+use App\Http\Controllers\ReporteController;
+use App\Http\Controllers\Admin\Doctor\AcademicCycleController;
 use App\Http\Controllers\Admin\Analytics\Reportes\UsuariosRegistradosController;
 use App\Http\Controllers\Admin\Analytics\Audit\AuditLogController;
 use App\Http\Controllers\Admin\Analytics\Reportes\AppointmentsReportsController;
@@ -86,8 +88,10 @@ Route::group([
     Route::get('subjects/degree-program/{degree_program_id}', [AppointmentController::class, 'viewSubjectsByDegreeProgram']);
     Route::get('subjects/{patient_id}', [AppointmentController::class, 'viewSubjects']);
 
-    Route::resource("appointmet-attention", AppointmentAttentioncontroller::class);
+    Route::post("students/subjects", [AppointmentController::class, "storeSubjects"]);
 
+    Route::resource("appointmet-attention", AppointmentAttentioncontroller::class);
+    Route::get('appointment-attention/patient-history/{patient_id}', [AppointmentAttentioncontroller::class, 'getPatientHistory']);
     //
     Route::get("faculties", [AppointmentController::class, "viewFaculties"]);
     Route::get("degreePrograms", [AppointmentController::class, "viewDegreePrograms"]);
@@ -127,6 +131,21 @@ Route::group([
     });
 
     Route::put("notification/{notification_id}", [AppointmentController::class, "editNotificaction"]);
+
+    Route::post("students/upload-enrollment-receipt", [AppointmentController::class, "uploadEnrollmentReceipt"]);
+
+    // NUEVA RUTA PARA FUNCIONARIO - ADMINISTRATIVO citas y atenciones
+    Route::get("dashboard/funcionario", [DashboardKpiController::class, "dashboard_funcionario"]);
+
+    //RUTA PARA REPORTE DE CICLOS
+    Route::get('/export-excel', [ReporteController::class, 'exportar']);
+
+    // Ciclos académicos
+    Route::get('academic-cycles/active', [AcademicCycleController::class, 'getActiveCycle']); // Obtener ciclo activo
+    Route::post('academic-cycles', [AcademicCycleController::class, 'store']);                // Crear ciclo
+    Route::get('academic-cycles', [AcademicCycleController::class, 'index']);                 // Listar ciclos
+    Route::put('academic-cycles/{id}', [AcademicCycleController::class, 'update']); // Actualizar ciclo
+    Route::delete('academic-cycles/{id}', [AcademicCycleController::class, 'destroy']); // Eliminar ciclo
 });
 // Ruta de usuarios registrados (ahora protegida)
 

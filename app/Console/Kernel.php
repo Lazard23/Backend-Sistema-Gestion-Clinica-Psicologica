@@ -14,6 +14,7 @@ class Kernel extends ConsoleKernel
     {
         // $schedule->command('inspire')->hourly();
         $schedule->command('app:notification-appointments')->timezone('America/El_Salvador')->everyMinute();
+        $schedule->command('cycle:check-end')->daily();
         // $schedule->command('app:notification-appointment-wasap')->timezone('America/Lima')->everyMinute();
     }
 

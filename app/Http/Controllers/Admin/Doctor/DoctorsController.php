@@ -28,7 +28,22 @@ class DoctorsController extends Controller
      */
     public function index(Request $request)
     {
-        $this->authorize('viewAnyDoctor',Doctor::class);
+        // Permitir acceso a estudiantes y psicólogos
+    $user = auth()->user();
+    
+    // Si el usuario tiene rol de estudiante, permitir acceso sin autorización adicional
+    $hasStudentRole = $user->roles->contains(function($role) {
+        return stripos($role->name, 'estudiante') !== false;
+    });
+    
+    $hasDoctorRole = $user->roles->contains(function($role) {
+        return stripos($role->name, 'doctor') !== false;
+    });
+    
+    // Aplicar autorización si NO es estudiante ni doctor
+    if (!$hasStudentRole && !$hasDoctorRole) {
+        $this->authorize('viewAnyDoctor', Doctor::class);
+    }
         $search = $request->search;
 
         $users = User::with('room')

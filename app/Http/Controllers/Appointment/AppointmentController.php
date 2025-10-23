@@ -17,6 +17,7 @@ use App\Models\Patient\SubjectUser;
 use App\Models\User;
 use \App\Models\Doctor\Room;
 use App\Notifications\AppointmentInternNotification;
+use App\Models\AcademicCycle;
 
 use App\Models\Doctor\DoctorScheduleDay;
 use App\Models\Doctor\DoctorScheduleJoinHour;
@@ -25,6 +26,8 @@ use App\Http\Resources\Appointment\AppointmentCollection;
 use App\Http\Resources\User\UserResource;
 
 use function PHPSTORM_META\map;
+
+use Smalot\PdfParser\Parser; // Importa la clase Parser
 
 class AppointmentController extends Controller
 {
@@ -301,6 +304,45 @@ class AppointmentController extends Controller
     }
 
     /**
+     * Guardar materias para un estudiante
+     */
+    public function storeSubjects(Request $request)
+    {
+       $subjects = $request->subjects ?? [];
+
+        if ($request->subjects_are_different && count($subjects) > 0) {
+            // Crear nuevo grupo de materias
+            $groupId = DB::table('group_sequence')->insertGetId([
+                'created_at' => now(),
+                'modality_id' => $request->modality,
+                'academic_cycle' => $request->academic_cycle
+            ]);
+
+            foreach ($subjects as $subject) {
+                SubjectUser::create([
+                    'group_id' => $groupId,
+                    'user_id' => $request->patient_id,
+                    'subject_id' => $subject['id'],
+                ]);
+            }
+
+            // Marcar que el estudiante ya actualizó sus materias
+            $user = User::find($request->patient_id);
+            $user->subjects_updated_for_cycle = true;
+            $user->save();
+
+            return response()->json([
+                "message" => "Materias registradas correctamente",
+                "group_id" => $groupId,
+            ], 201);
+        }
+
+        return response()->json([
+            "message" => "Materias iguales a las anteriores, no se realizaron cambios",
+        ], 403);
+    }
+
+    /**
      * Display the specified resource.
      */
     public function show(string $id)
@@ -435,8 +477,17 @@ class AppointmentController extends Controller
             }
         }
 
+         if (!$user->subjects_updated_for_cycle) {
+            return response()->json([
+                'is_student' => true,
+                'subjects' => [],
+                'needs_update' => true,
+                'message' => 'Debe actualizar sus materias para el nuevo ciclo académico'
+            ]);
+        }
+
         return response()->json([
-            "is_student" => $isStudent,  // 👈 indicador clave
+            "is_student" => $isStudent,
             "subjects" => $subjects,
             "user" => UserResource::make($user),
         ]);
@@ -536,5 +587,98 @@ class AppointmentController extends Controller
         }
 
         return response()->json(['status' => 'ok']);
+    }
+
+    public function uploadEnrollmentReceipt(Request $request)
+    {
+        // 1️⃣ Validar archivo
+        $request->validate([
+            'enrollment_pdf' => 'required|file|mimes:pdf|max:2048',
+        ]);
+
+        try {
+            // 2️⃣ Parsear PDF
+            $parser = new Parser();
+            $pdf = $parser->parseFile($request->file('enrollment_pdf')->path());
+            $text = $pdf->getText();
+
+            $date1 = null;
+            $date2 = null;
+
+            // Regex para los dos posibles formatos de fecha
+            $regex1 = '/(\d{1,2}) de (\d{1,2}) de (\d{4}) - (\d{1,2}:\d{2}:\d{2})/';
+            $regex2 = '/(\d{1,2})\/(\d{1,2})\/(\d{4}),\s*(\d{1,2}:\d{2}:\d{2}\s*[AP]M)/';
+
+            \Log::info("Extraido {$text}");
+
+            // Buscar y formatear la primera fecha
+            if (preg_match($regex1, $text, $matches1)) {
+                $dateString = "{$matches1[1]}/{$matches1[2]}/{$matches1[3]} {$matches1[4]}";
+                $date1 = Carbon::createFromFormat('d/m/Y G:i:s', $dateString);
+            }
+
+            // Buscar y formatear la segunda fecha
+            if (preg_match($regex2, $text, $matches2)) {
+                $dateString = "{$matches2[1]}/{$matches2[2]}/{$matches2[3]} {$matches2[4]}";
+                $date2 = Carbon::createFromFormat('m/d/Y g:i:s A', $dateString);
+            }
+
+            // 3️⃣ Si no hay ninguna fecha válida → false
+            if (!$date1 && !$date2) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'No se encontraron fechas válidas en el comprobante.',
+                    'valid' => false
+                ]);
+            }
+
+            // 4️⃣ Buscar el ciclo activo
+            $activeCycle = AcademicCycle::where('is_active', true)->first();
+
+            if (!$activeCycle) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'No hay ciclo académico activo configurado.',
+                    'valid' => false
+                ]);
+            }
+
+            $start = Carbon::parse($activeCycle->start_date)->startOfDay();
+            $end = Carbon::parse($activeCycle->end_date)->endOfDay();
+
+            // 5️⃣ Verificar si alguna fecha está dentro del rango del ciclo
+            $validInRange = false;
+
+            if ($date1 && $date1->between($start, $end)) {
+                $validInRange = true;
+            }
+
+            if ($date2 && $date2->between($start, $end)) {
+                $validInRange = true;
+            }
+
+            // 6️⃣ Retornar resultado
+            return response()->json([
+                'success' => true,
+                'data' => [
+                    'success' => true,
+                    'isDateValid' => $validInRange,
+                    'fecha_emision' => $date1 ? $date1->format('Y-m-d H:i:s') : null,
+                    'fecha_consulta' => $date2 ? $date2->format('Y-m-d H:i:s') : null,
+                    'ciclo_activo' => [
+                        'inicio' => $activeCycle->start_date,
+                        'fin' => $activeCycle->end_date,
+                    ]
+                ]
+            ]);
+
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Error al procesar el archivo PDF.',
+                'error' => $e->getMessage(),
+                'valid' => false
+            ], 500);
+        }
     }
 }

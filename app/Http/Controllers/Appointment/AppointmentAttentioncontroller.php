@@ -58,6 +58,42 @@ class AppointmentAttentioncontroller extends Controller
     }
 
     /**
+ * Get patient's medical attention history
+ */
+    public function getPatientHistory(string $patient_id)
+    {
+        $attentions = AppointmentAttention::where('patient_id', $patient_id)
+            ->with(['appointment.doctor', 'appointment.specialitie'])
+            ->orderBy('created_at', 'desc')
+            ->get();
+
+        return response()->json([
+            "attentions" => $attentions->map(function($attention) {
+                $doctor_name = 'N/A';
+                if ($attention->appointment && $attention->appointment->doctor) {
+                    $doctor_name = $attention->appointment->doctor->name . ' ' . 
+                               $attention->appointment->doctor->surname;
+                }
+            
+            return [
+                "id" => $attention->id,
+                "appointment_id" => $attention->appointment_id,
+                "description" => $attention->description,
+                "receta_medica" => $attention->receta_medica ? json_decode($attention->receta_medica) : [],
+                "created_at" => $attention->created_at->format("d/m/Y h:i A"),
+                "doctor_name" => $doctor_name,
+                "speciality_name" => $attention->appointment && $attention->appointment->specialitie 
+                    ? $attention->appointment->specialitie->name 
+                    : 'N/A',
+                "appointment_date" => $attention->appointment 
+                    ? $attention->appointment->date_appointment 
+                    : 'N/A'
+                ];
+            })
+        ]);
+    }
+
+    /**
      * Display the specified resource.
      */
     public function show(string $id)

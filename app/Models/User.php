@@ -38,7 +38,8 @@ class User extends Authenticatable implements JWTSubject
         "birth_date",
         "gender",
         "address",
-        "carnet"
+        "carnet",
+        "subjects_updated_for_cycle"
     ];
 
     /**

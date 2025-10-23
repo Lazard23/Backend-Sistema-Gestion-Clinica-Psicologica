@@ -200,6 +200,7 @@ class AuthController extends Controller
                 "roles" => auth('api')->user()->getRoleNames(),
                 "permissions" => $permissions,
                 "is_2fa_enabled" => auth('api')->user()->is_2fa_enabled,
+                "subjects_updated_for_cycle" => auth('api')->user()->subjects_updated_for_cycle
             ],
         ]);
     }

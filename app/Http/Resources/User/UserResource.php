@@ -74,6 +74,17 @@ class UserResource extends JsonResource
             "schedule_selecteds" => $HOUR_SCHEDULES,
             "days_name" => $days_name,
             "room_id" => $this->resource->room ? $this->resource->room->id : null,
+
+            //Miembros familiares
+            "family_members" => $this->resource->familyMembers ? $this->resource->familyMembers->map(function($member) {
+                return [
+                    "id" => $member->id,
+                    "name" => $member->name,
+                    "age" => $member->age,
+                    "occupation" => $member->occupation,
+                    "relationship" => $member->relationship,
+                ];
+            }) : [],
         ];
     }
 }
