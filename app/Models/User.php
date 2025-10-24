@@ -19,6 +19,8 @@ class User extends Authenticatable implements JWTSubject
     use HasApiTokens, HasFactory, Notifiable;
     use HasRoles;
     use SoftDeletes;
+    // Asegura que Spatie use el guard 'api' para roles/permisos
+    protected $guard_name = 'api';
     /**
      * The attributes that are mass assignable.
      *
@@ -80,7 +82,8 @@ class User extends Authenticatable implements JWTSubject
         return [];
     }
 
-    public function specialitie() {
+    public function specialitie()
+    {
         return $this->belongsTo(Specialitie::class);
     }
 
@@ -89,12 +92,18 @@ class User extends Authenticatable implements JWTSubject
         return $this->hasOne(Room::class, 'user_id');
     }
 
-    public function schedule_days() {
+    public function schedule_days()
+    {
         return $this->hasMany(DoctorScheduleDay::class);
     }
 
-     // Relacion de Miembros familiares
-     public function familyMembers()
+    public function auditLogs()
+    {
+        return $this->hasMany(AuditLog::class, 'actor_id');
+    }
+
+    // Relacion de Miembros familiares
+    public function familyMembers()
     {
         return $this->hasMany(FamilyMember::class);
     }
