@@ -87,6 +87,10 @@ class StaffsController extends Controller
 
         $request->request->add(["birth_date" => Carbon::parse($date_clean)->format("Y-m-d h:i:s")]);
 
+        if($request->role_id === 3){
+            $request->request->add(["subjects_updated_for_cycle" => 0]);
+        }
+
         try {
             DB::beginTransaction();
 
