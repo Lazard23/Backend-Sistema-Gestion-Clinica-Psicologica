@@ -32,6 +32,10 @@ class DoctorsController extends Controller
     $user = auth()->user();
     
     // Si el usuario tiene rol de estudiante, permitir acceso sin autorización adicional
+    $hasFuncionarytRole = $user->roles->contains(function($role) {
+        return stripos($role->name, 'funcionario') !== false;
+    });
+
     $hasStudentRole = $user->roles->contains(function($role) {
         return stripos($role->name, 'estudiante') !== false;
     });
@@ -41,7 +45,7 @@ class DoctorsController extends Controller
     });
     
     // Aplicar autorización si NO es estudiante ni doctor
-    if (!$hasStudentRole && !$hasDoctorRole) {
+    if (!$hasStudentRole && !$hasDoctorRole && !$hasFuncionarytRole) {
         $this->authorize('viewAnyDoctor', Doctor::class);
     }
         $search = $request->search;
