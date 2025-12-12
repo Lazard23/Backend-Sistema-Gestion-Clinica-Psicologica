@@ -23,7 +23,7 @@
 
       <!-- Texto de expiración -->
       <p style="color:#777; font-size:14px; margin-bottom:25px;">
-          Este código expirará en <strong>1 minuto</strong>.
+          Este código expirará en <strong>5 minutos</strong>.
       </p>
 
       <!-- Footer -->

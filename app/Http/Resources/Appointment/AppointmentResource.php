@@ -62,8 +62,8 @@ class AppointmentResource extends JsonResource
             ]: NULL,
             "user_id" => $this->resource->user_id,
             "user" => $this->resource->user ? [
-                "id" => $this->resource->doctor->id,
-                "full_name" => $this->resource->doctor->name. ' '.$this->resource->doctor->surname
+                "id" => $this->resource->doctor?->id,
+                "full_name" => $this->resource->doctor?->name. ' '.$this->resource->doctor?->surname
             ]: NULL,
             "modality_id" => $this->resource->modality_id,
             "status" => $this->resource->status,
