@@ -260,6 +260,12 @@ class AppointmentController extends Controller
             $user = User::findOrFail($request->patient_id);
             $isStudent = $user->hasRole('Estudiante');
             $groupId = null;
+            
+            if ($isStudent && !$user->subjects_updated_for_cycle) {
+                return response()->json([
+                    'message' => 'No se puede agendar la cita. El estudiante debe actualizar sus materias para el ciclo activo.'
+                ], 400);
+            }
 
             if ($isStudent) {
                 $subjects = $request->subjects ?? [];
