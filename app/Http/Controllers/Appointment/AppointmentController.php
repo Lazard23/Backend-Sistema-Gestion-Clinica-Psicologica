@@ -207,24 +207,27 @@ class AppointmentController extends Controller
             "appointments" => $appointments->map(function($appointment) use($role) {
 
                 $isDoctorOrSuper = str_contains($role, 'DOCTOR') || str_contains($role, 'SUPERADMIN');
+                $patientName = $appointment->patient ? ($appointment->patient->name . ' ' . $appointment->patient->surname) : 'Paciente Eliminado/Desconocido';
+                $doctorName = $appointment->doctor ? ($appointment->doctor->name . ' ' . $appointment->doctor->surname) : 'Doctor Eliminado/Desconocido';
+
+                $hourStart = $appointment->doctor_schedule_join_hour->doctor_schedule_hour->hour_start ?? '00:00:00';
+                $hourEnd = $appointment->doctor_schedule_join_hour->doctor_schedule_hour->hour_end ?? '00:00:00';
 
                 return [
                     "id" => $appointment->id,
-                    "title" => ($isDoctorOrSuper
-                        ? $appointment->patient->name . ' ' . $appointment->patient->surname
-                        : $appointment->doctor->name . ' ' . $appointment->doctor->surname
-                    ),
-                    "start" => Carbon::parse($appointment->date_appointment)->format("Y-m-d")."T".$appointment->doctor_schedule_join_hour->doctor_schedule_hour->hour_start,
-                    "end" => Carbon::parse($appointment->date_appointment)->format("Y-m-d")."T".$appointment->doctor_schedule_join_hour->doctor_schedule_hour->hour_end,
+                    "title" => ($isDoctorOrSuper ? $patientName : $doctorName),
+                    "start" => Carbon::parse($appointment->date_appointment)->format("Y-m-d") . "T" . $hourStart,
+                    "end" => Carbon::parse($appointment->date_appointment)->format("Y-m-d") . "T" . $hourEnd,
 
                     // Campos adicionales para el modal
-                    "patient_name" => $appointment->patient->name . ' ' . $appointment->patient->surname,
-                    "doctor_name" => $appointment->doctor->name . ' ' . $appointment->doctor->surname,
+                    "patient_name" => $patientName,
+                    "doctor_name" => $doctorName,
                     "date_appointment" => $appointment->date_appointment,
-                    "hour_start" => $appointment->doctor_schedule_join_hour->doctor_schedule_hour->hour_start,
-                    "hour_end" => $appointment->doctor_schedule_join_hour->doctor_schedule_hour->hour_end,
+                    "hour_start" => $hourStart,
+                    "hour_end" => $hourEnd,
                     "status" => $appointment->status ?? 'Pendiente',
-                    "access_link" => $appointment->room->link ?? 'No disponible',
+                    // Usamos optional para el room también, por si no tiene sala asignada
+                    "access_link" => optional($appointment->room)->link ?? 'No disponible',
                 ];
             })
         ]);
