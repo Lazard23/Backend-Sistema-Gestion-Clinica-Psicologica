@@ -477,15 +477,16 @@ class AppointmentController extends Controller
                     ];
                 });
             }
-        }
 
-         if (!$user->subjects_updated_for_cycle) {
-            return response()->json([
-                'is_student' => true,
-                'subjects' => [],
-                'needs_update' => true,
-                'message' => 'Debe actualizar sus materias para el nuevo ciclo académico'
-            ]);
+            
+            if (!$user->subjects_updated_for_cycle) {
+                return response()->json([
+                    'is_student' => true,
+                    'subjects' => [],
+                    'needs_update' => true,
+                    'message' => 'Usuario no puede agendar cita. Debe verificarse como estudiante activo.'
+                ]);
+            }
         }
 
         return response()->json([
