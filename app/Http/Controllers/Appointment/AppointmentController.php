@@ -254,55 +254,68 @@ class AppointmentController extends Controller
     {
         $this->authorize('create', Appointment::class);
 
-        $user = User::findOrFail($request->patient_id);
-        $isStudent = $user->hasRole('Estudiante');
+        DB::beginTransaction();
 
-        $groupId = null;
+        try {
+            $user = User::findOrFail($request->patient_id);
+            $isStudent = $user->hasRole('Estudiante');
+            $groupId = null;
 
-        if ($isStudent) {
-            $subjects = $request->subjects ?? [];
+            if ($isStudent) {
+                $subjects = $request->subjects ?? [];
 
-            if ($request->subjects_are_different && count($subjects) > 0) {
-                // Crear nuevo grupo de materias
-                $groupId = DB::table('group_sequence')->insertGetId([
-                    'created_at' => now(),
-                    'modality_id' => $request->modality,
-                    'academic_cycle' => $request->academic_cycle
-                ]);
-
-                foreach ($subjects as $subject) {
-                    SubjectUser::create([
-                        'group_id' => $groupId,
-                        'user_id' => $request->patient_id,
-                        'subject_id' => $subject['id'],
+                if ($request->subjects_are_different && count($subjects) > 0) {
+                    $groupId = DB::table('group_sequence')->insertGetId([
+                        'created_at' => now(),
+                        'modality_id' => $request->modality,
+                        'academic_cycle' => $request->academic_cycle
                     ]);
+
+                    foreach ($subjects as $subject) {
+                        SubjectUser::create([
+                            'group_id' => $groupId,
+                            'user_id' => $request->patient_id,
+                            'subject_id' => $subject['id'],
+                        ]);
+                    }
+                } else {
+                    $groupId = SubjectUser::where('user_id', $user->id)->max('group_id');
                 }
-            } else {
-                // Tomar el último grupo asignado
-                $groupId = SubjectUser::where('user_id', $user->id)->max('group_id');
             }
+
+            $appointment = Appointment::create([
+                "doctor_id" => $request->doctor_id,
+                "patient_id" => $request->patient_id,
+                "date_appointment" => Carbon::parse($request->date_appointment)->format("Y-m-d H:i:s"),
+                "specialitie_id" => $request->specialitie_id,
+                "doctor_schedule_join_hour_id" => $request->doctor_schedule_join_hour_id,
+                "modality_id" => $request->modality_id,
+                "user_id" => auth("api")->user()->id,
+                "group_subjects_id" => $groupId,
+            ]);
+
+            $psicologa = User::find($request->doctor_id);
+            if($psicologa) {
+                $psicologa->notify(new AppointmentInternNotification($appointment));
+                $notification = $psicologa->notifications()->latest()->first();
+                event(new \App\Events\AppointmentEvents($notification, $psicologa->id, 'new'));
+            }
+
+            DB::commit();
+
+            return response()->json([
+                "message" => 200,
+            ]);
+
+        } catch (\Exception $e) {
+            DB::rollBack();
+            
+            \Log::error('Error creando cita: ' . $e->getMessage());
+
+            return response()->json([
+                'message' => 'No se pudo agendar la cita. Es posible que el horario ya haya sido ocupado o falten datos.' // Mensaje para el usuario
+            ], 500);
         }
-
-        $appointment = Appointment::create([
-            "doctor_id" => $request->doctor_id,
-            "patient_id" => $request->patient_id,
-            "date_appointment" => Carbon::parse($request->date_appointment)->format("Y-m-d H:i:s"),
-            "specialitie_id" => $request->specialitie_id,
-            "doctor_schedule_join_hour_id" => $request->doctor_schedule_join_hour_id,
-            "modality_id" => $request->modality_id, // modalidad de la cita
-            "user_id" => auth("api")->user()->id,
-            "group_subjects_id" => $groupId, // null si no es estudiante
-        ]);
-
-        $psicologa = User::find($request->doctor_id);
-        $psicologa->notify(new AppointmentInternNotification($appointment));
-
-        $notification = $psicologa->notifications()->latest()->first();
-        event(new \App\Events\AppointmentEvents($notification, $psicologa->id, 'new'));
-
-        return response()->json([
-            "message" => 200,
-        ]);
     }
 
     /**
