@@ -130,4 +130,46 @@ class RolesController extends Controller
             "message" => 200,
         ]);
     }
+
+    /**
+     * Asigna roles masivamente a usuarios sin rol (50% Funcionarios, 50% Estudiantes)
+     */
+    public function assignMissingRoles()
+    {
+        if(auth('api')->user()->id !== 1){ 
+             return response()->json(["message" => "No autorizado para esta acción crítica"], 403);
+        }
+
+        $users = \App\Models\User::doesntHave('roles')->orderBy('id', 'asc')->get();
+        
+        $total = $users->count();
+
+        if ($total === 0) {
+            return response()->json(["message" => "No hay usuarios pendientes de rol."]);
+        }
+
+        $half = floor($total / 2);
+
+        $countFuncionarios = 0;
+        $countEstudiantes = 0;
+
+        foreach ($users as $index => $user) {
+            if ($index < $half) {
+                $user->syncRoles([4]); 
+                $countFuncionarios++;
+            } 
+            else {
+                $user->syncRoles([3]);
+                $countEstudiantes++;
+            }
+        }
+
+        return response()->json([
+            "message" => 200,
+            "message_text" => "Proceso completado.",
+            "total_procesados" => $total,
+            "nuevos_funcionarios" => $countFuncionarios,
+            "nuevos_estudiantes" => $countEstudiantes
+        ]);
+    }
 }

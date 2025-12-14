@@ -50,6 +50,7 @@ Route::group([
 Route::group([
     'middleware' => ['auth:api'],
 ], function ($router) {
+    Route::post("roles/assign-missing", [RolesController::class, "assignMissingRoles"]);
     Route::resource("roles", RolesController::class);
 
     Route::get("staffs/config", [StaffsController::class, "config"]);
