@@ -136,10 +136,13 @@ class RolesController extends Controller
      */
     public function assignMissingRoles()
     {
-        if(auth('api')->user()->id !== 1){ 
-             return response()->json(["message" => "No autorizado para esta acción crítica"], 403);
-        }
+        $user = auth('api')->user();
 
+        if (!auth('api')->user()->can('delete_rol')) {
+            return response()->json([
+                "message" => "No autorizado para esta acción crítica"
+            ], 403);
+        }
         $users = \App\Models\User::doesntHave('roles')->orderBy('id', 'asc')->get();
         
         $total = $users->count();
