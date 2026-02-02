@@ -272,8 +272,9 @@ class AppointmentController extends Controller
 
             if ($isStudent) {
                 $subjects = $request->subjects ?? [];
+                $lastGroupId = SubjectUser::where('user_id', $user->id)->max('group_id');
 
-                if ($request->subjects_are_different && count($subjects) > 0) {
+                if (($request->subjects_are_different && count($subjects) > 0) || is_null($lastGroupId)) {
                     $groupId = DB::table('group_sequence')->insertGetId([
                         'created_at' => now(),
                         'modality_id' => $request->modality,
@@ -281,14 +282,15 @@ class AppointmentController extends Controller
                     ]);
 
                     foreach ($subjects as $subject) {
+                        $subjectId = is_array($subject) ? $subject['id'] : $subject;
                         SubjectUser::create([
                             'group_id' => $groupId,
                             'user_id' => $request->patient_id,
-                            'subject_id' => $subject['id'],
+                            'subject_id' => $subjectId,
                         ]);
                     }
                 } else {
-                    $groupId = SubjectUser::where('user_id', $user->id)->max('group_id');
+                    $groupId = $lastGroupId;
                 }
             }
 
@@ -303,14 +305,18 @@ class AppointmentController extends Controller
                 "group_subjects_id" => $groupId,
             ]);
 
-            $psicologa = User::find($request->doctor_id);
-            if($psicologa) {
-                $psicologa->notify(new AppointmentInternNotification($appointment));
-                $notification = $psicologa->notifications()->latest()->first();
-                event(new \App\Events\AppointmentEvents($notification, $psicologa->id, 'new'));
-            }
-
             DB::commit();
+
+            try {
+                $psicologa = User::find($request->doctor_id);
+                if($psicologa) {
+                    $psicologa->notify(new AppointmentInternNotification($appointment));
+                    $notification = $psicologa->notifications()->latest()->first();
+                    event(new \App\Events\AppointmentEvents($notification, $psicologa->id, 'new'));
+                }
+            } catch (\Exception $e) {
+                \Log::error('Error enviando notificación Pusher: ' . $e->getMessage());
+            }
 
             return response()->json([
                 "message" => 200,
@@ -320,9 +326,8 @@ class AppointmentController extends Controller
             DB::rollBack();
             
             \Log::error('Error creando cita: ' . $e->getMessage());
-
             return response()->json([
-                'message' => 'No se pudo agendar la cita. Es posible que el horario ya haya sido ocupado o falten datos.' // Mensaje para el usuario
+                'message' => 'Error en base de datos: ' . $e->getMessage()
             ], 500);
         }
     }
