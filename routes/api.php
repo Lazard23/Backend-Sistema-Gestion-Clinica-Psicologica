@@ -171,3 +171,22 @@ Route::group([
     Route::get('appointment/modality', [AppointmentsReportsController::class, 'exportModalityXlsx'])->middleware('role:Super-Admin');
     Route::get('appointment/confirmed-cancelled/export-xlsx', [AppointmentsReportsController::class, 'exportConfirmedVsCancelledXlsx'])->middleware('role:Super-Admin');
 });
+
+use App\Http\Controllers\EmotionalCheckinController;
+use App\Http\Controllers\Admin\EmotionalCheckinAdminController;
+
+// Rutas para usuarios autenticados (cualquier rol)
+Route::middleware(['auth:api'])->group(function () {
+    // Emotional Check-ins
+    Route::post('/emotional-checkins', [EmotionalCheckinController::class, 'store']);
+    Route::get('/emotional-checkins/my-history', [EmotionalCheckinController::class, 'myHistory']);
+    Route::get('/emotional-checkins/{id}', [EmotionalCheckinController::class, 'show']);
+});
+
+// Rutas administrativas (Psicologas y Super-Admin)
+Route::middleware(['auth:api', 'role:Super-Admin|Psicologa'])->group(function () {
+    Route::get('/admin/emotional-checkins', [EmotionalCheckinAdminController::class, 'index']);
+    Route::get('/admin/emotional-checkins/dashboard', [EmotionalCheckinAdminController::class, 'dashboardStats']);
+    Route::get('/admin/emotional-checkins/{id}', [EmotionalCheckinAdminController::class, 'show']);
+    Route::post('/admin/emotional-checkins/{id}/reanalyze', [EmotionalCheckinAdminController::class, 'reanalyze']);
+});
