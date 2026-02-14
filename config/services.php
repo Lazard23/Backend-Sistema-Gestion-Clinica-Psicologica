@@ -31,4 +31,6 @@ return [
         'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
     ],
 
+    'psychology_team_email' => env('PSYCHOLOGY_TEAM_EMAIL', 'psicologia@universidad.edu'),
+
 ];
