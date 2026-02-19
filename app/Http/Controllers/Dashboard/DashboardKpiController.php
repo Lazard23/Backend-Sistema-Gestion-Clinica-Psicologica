@@ -38,10 +38,6 @@ class DashboardKpiController extends Controller
         // MES ACTUAL - APPOINTMENTS
 
         $now = now();
-        /*$num_appointments_current = DB::table("appointments")->where("deleted_at",NULL)
-                            ->whereYear("date_appointment",$now->format("Y"))
-                            ->whereMonth("date_appointment",$now->format("m"))
-                            ->count();*/
         $num_appointments_current = DB::table('appointments as a')
             ->where('a.status', 2)
             ->whereNull('a.deleted_at')
@@ -133,23 +129,6 @@ class DashboardKpiController extends Controller
             ->groupByRaw("DATE_FORMAT(created_at, '%Y-%m')")
             ->orderByRaw("mes ASC")
             ->get();
-        
-        /* Total de citas del mes actual agrupadas por facultad
-        $appointmentsByFaculty = DB::table('appointments as a')
-            ->join('subjects_users as su', 'su.group_id', '=', 'a.group_subjects_id')
-            ->join('subjects as s', 's.id', '=', 'su.subject_id')
-            ->join('degree_programs as dp', 'dp.id', '=', 's.degree_programs_id')
-            ->join('faculties as f', 'f.id', '=', 'dp.faculty_id')
-            ->whereNull('a.deleted_at')
-            ->whereDate('a.date_appointment', '>=', now()->copy()->startOfMonth())
-            ->whereDate('a.date_appointment', '<', now()->copy()->startOfMonth()->addMonth())
-            ->select(
-                'f.name as facultad',
-                DB::raw('COUNT(DISTINCT a.id) as total_citas')
-            )
-            ->groupBy('f.name')
-            ->orderByDesc('total_citas')
-            ->get();*/
 
         // Por escuela de la facultad (MES/AÑO ACTUAL)
         $start = now()->startOfMonth();
@@ -178,6 +157,26 @@ class DashboardKpiController extends Controller
             ->orderBy('escuela')
             ->get();
 
+        // NUEVA CONSULTA: Total de citas por escuela (mes actual, todos los estados)
+        $allAppointmentsBySchool = DB::table('degree_programs as dp')
+            ->select(
+                'dp.id AS escuela_id',
+                'dp.name AS escuela_nombre',
+                DB::raw('COUNT(DISTINCT a.id) AS total_citas')
+            )
+            ->leftJoin('subjects as s', 's.degree_programs_id', '=', 'dp.id')
+            ->leftJoin('subjects_users as su', 'su.subject_id', '=', 's.id')
+            ->leftJoin('users as u', 'su.user_id', '=', 'u.id')
+            ->leftJoin('appointments as a', function ($join) use ($now) {
+                $join->on('a.patient_id', '=', 'u.id')
+                    ->whereNull('a.deleted_at')
+                    ->whereYear('a.date_appointment', $now->format('Y'))
+                    ->whereMonth('a.date_appointment', $now->format('m'));
+            })
+            ->groupBy('dp.id', 'dp.name')
+            ->orderByDesc('total_citas')
+            ->orderBy('dp.name')
+            ->get();
 
         return response()->json([
             "num_appointments_current" => $num_appointments_current,
@@ -185,10 +184,9 @@ class DashboardKpiController extends Controller
             "appointments_by_month_real" => $appointmentsByMonth,
             "gender_stats" => $genderData,
             "modality_stats" => $modalityData,
-            //"appointments_by_faculty" => $appointmentsByFaculty,
-            //"appointments_by_school" => $appointmentsBySchool,
             "appointments_by_faculty" => $appointmentsBySchool,
-            "appointments_by_school"  => $appointmentsBySchool,
+            //"appointments_by_school"  => $appointmentsBySchool,
+            "all_appointments_by_school" => $allAppointmentsBySchool,// NUEVO 24/01/2025
         ]);
     }
 
@@ -234,7 +232,6 @@ class DashboardKpiController extends Controller
 
         $query_income_year = DB::table("appointments")->where("appointments.deleted_at",NULL)
                         ->whereYear("appointments.date_appointment",$year)
-                        // ->where("appointments.status_pay",2)
                         ->select(
                             DB::raw("YEAR(appointments.date_appointment) as year"),
                             DB::raw("MONTH(appointments.date_appointment) as month"),
@@ -253,180 +250,6 @@ class DashboardKpiController extends Controller
         ]);
 
     }
-
-    //DASBOARD OF DOCTOR
-    /*public function dashboard_doctor(Request $request){
-
-        
-        date_default_timezone_set('America/El_Salvador');
-        $user = auth('api')->user(); // usuario logueado
-
-        if (!$user) {
-            return response()->json(["message" => "NO AUTENTICADO"], 401);
-        }
-
-        date_default_timezone_set('America/El_Salvador');
-
-        // Validar que sea doctor de psicología (specialitie_id = 1)
-        if ($user->specialitie_id != 1) {
-            return response()->json(['message' => 'No autorizado'], 403);
-        }
-
-        // === Consulta equivalente a tu SQL ===
-        $appointmentsStats = DB::table('appointments as a')
-            ->selectRaw("
-                MONTH(a.date_appointment) AS mes_num,
-                MONTHNAME(a.date_appointment) AS mes_nombre,
-                SUM(CASE WHEN a.status = 1 THEN 1 ELSE 0 END) AS citas_pendientes,
-                SUM(CASE WHEN a.status = 2 THEN 1 ELSE 0 END) AS citas_atendidas
-            ")
-            ->where('a.doctor_id', $user->id)
-            ->whereNull('a.deleted_at')
-            ->whereYear('a.date_appointment', $now->year)
-            ->groupByRaw('mes_num, mes_nombre')
-            ->orderBy('mes_num')
-            ->get();
-
-        /*$doctor_id = $request->doctor_id;
-        // MES ACTUAL - APPOINTMENTS
-        $now = now();
-        $num_appointments_current = DB::table("appointments")->where("deleted_at",NULL)
-                            ->where("doctor_id",$doctor_id)
-                            ->whereYear("date_appointment",$now->format("Y"))
-                            ->whereMonth("date_appointment",$now->format("m"))
-                            ->count();
-        // MES ANTERIOR - APPOINTMENTS
-        $before = now()->subMonth();
-        $num_appointments_before = DB::table("appointments")->where("deleted_at",NULL)
-                            ->where("doctor_id",$doctor_id)
-                            ->whereYear("date_appointment",$before->format("Y"))
-                            ->whereMonth("date_appointment",$before->format("m"))
-                            ->count();
-
-        // TOTAL POR MES ATENDIDO 2025
-        $totalAppointmentsCurrentYear = DB::table("appointments")
-                            ->whereNull("deleted_at")
-                            ->where("doctor_id", $doctor_id)
-                            ->whereYear("date_appointment", now()->format("Y"))
-                            ->count();
-        // TOTAL DE CITAS POR MES (agrupadas por fecha 'YYYY-MM') 262025
-        $totalAppointmentsByMonth = DB::table('appointments')
-                            ->select(
-                                DB::raw("DATE_FORMAT(date_appointment, '%Y-%m') as mes"),
-                                DB::raw("COUNT(*) as total")
-                            )
-                            ->whereNull("deleted_at")
-                            ->where("doctor_id", $doctor_id)
-                            ->groupBy("mes")
-                            ->orderBy("mes")
-                            ->get();
-
-        // VS % - APPOINTMENTS
-        $porcentajeD = 0;
-        if($num_appointments_before > 0){
-            $porcentajeD = (($num_appointments_current - $num_appointments_before) / $num_appointments_before)*100;
-        }
-
-        // MES ACTUAL - APPOINTMENTS-ATTENTION
-        $now = now();
-        $num_appointments_attetion_current = DB::table("appointments")->where("deleted_at",NULL)
-                            ->where("doctor_id",$doctor_id)
-                            ->whereYear("date_attention",$now->format("Y"))
-                            ->whereMonth("date_attention",$now->format("m"))
-                            ->count();
-        // MES ANTERIOR - APPOINTMENTS-ATTENTION
-        $before = now()->subMonth();
-        $num_appointments_attetion_before = DB::table("appointments")->where("deleted_at",NULL)
-                            ->where("doctor_id",$doctor_id)
-                            ->whereYear("date_attention",$before->format("Y"))
-                            ->whereMonth("date_attention",$before->format("m"))
-                            ->count();
-
-        // VS % - APPOINTMENTS-ATTENTION
-        $porcentajeDA = 0;
-        if($num_appointments_attetion_before > 0){
-            $porcentajeDA = (($num_appointments_attetion_current - $num_appointments_attetion_before) / $num_appointments_attetion_before)*100;
-        }
-
-
-        // MES ACTUAL - APPOINTMENTS-TOTAL / PAGO TOTAL $
-        $now = now();
-        $num_appointments_total_pay_current = DB::table("appointments")->where("deleted_at",NULL)
-                            ->where("doctor_id",$doctor_id)
-                            ->whereYear("date_appointment",$now->format("Y"))
-                            ->whereMonth("date_appointment",$now->format("m"))
-                            ->where("status_pay",1)
-                            ->sum("appointments.amount");
-        // MES ANTERIOR - APPOINTMENTS-TOTAL / PAGO TOTAL $
-        $before = now()->subMonth();
-        $num_appointments_total_pay_before = DB::table("appointments")->where("deleted_at",NULL)
-                            ->where("doctor_id",$doctor_id)
-                            ->whereYear("date_appointment",$before->format("Y"))
-                            ->whereMonth("date_appointment",$before->format("m"))
-                            ->where("status_pay",1)
-                            ->sum("appointments.amount");
-
-        // VS % - APPOINTMENTS-TOTAL $
-        $porcentajeDT = 0;
-        if($num_appointments_total_pay_before > 0){
-            $porcentajeDT = (($num_appointments_total_pay_current - $num_appointments_total_pay_before) / $num_appointments_total_pay_before)*100;
-        }
-
-        // MES ACTUAL - APPOINTMENTS-TOTAL / PAGO PENDIENTE $
-        $now = now();
-        $num_appointments_total_pending_current = DB::table("appointments")->where("deleted_at",NULL)
-                            ->where("doctor_id",$doctor_id)
-                            ->whereYear("date_appointment",$now->format("Y"))
-                            ->whereMonth("date_appointment",$now->format("m"))
-                            ->where("status_pay",2)
-                            ->sum("appointments.amount");
-        // MES ANTERIOR - APPOINTMENTS-TOTAL / PAGO PENDIENTE $
-        $before = now()->subMonth();
-        $num_appointments_total_pending_before = DB::table("appointments")->where("deleted_at",NULL)
-                            ->where("doctor_id",$doctor_id)
-                            ->whereYear("date_appointment",$before->format("Y"))
-                            ->whereMonth("date_appointment",$before->format("m"))
-                            ->where("status_pay",2)
-                            ->sum("appointments.amount");
-
-        // VS % - APPOINTMENTS-TOTAL $
-        $porcentajeDTP = 0;
-        if($num_appointments_total_pending_before > 0){
-            $porcentajeDTP = (($num_appointments_total_pending_current - $num_appointments_total_pending_before) / $num_appointments_total_pending_before)*100;
-        }
-
-        $apointments = Appointment::whereYear("date_appointment",$now->format("Y"))
-                                ->where("doctor_id",$doctor_id)
-                                ->whereMonth("date_appointment",$now->format("m"))
-                                ->where("status",1)
-                                ->orderBy("id","desc")
-                                ->take(5)
-                                ->get();*/
-        /*return response()->json([
-            /*"apointments" => AppointmentCollection::make($apointments),
-            "num_appointments_current" => $num_appointments_current,
-            "num_appointments_before" => $num_appointments_before,
-            "porcentaje_d" => round($porcentajeD,2),
-            // 
-            "num_appointments_attetion_current" => $num_appointments_attetion_current,
-            "num_appointments_attetion_before" => $num_appointments_attetion_before,
-            "porcentaje_da" => round($porcentajeDA,2),
-            // 
-            "num_appointments_total_pay_current" => $num_appointments_total_pay_current,
-            "num_appointments_total_pay_before" => $num_appointments_total_pay_before,
-            "porcentaje_dt" => round($porcentajeDT,2),
-            // 
-            "num_appointments_total_pending_current" => $num_appointments_total_pending_current,
-            "num_appointments_total_pending_before" => $num_appointments_total_pending_before,
-            "porcentaje_dtp" => round($porcentajeDTP,2),
-            //return the total appointments for the current year 262025
-            "totalAppointmentsCurrentYear" => $totalAppointmentsCurrentYear,
-            "appointments_by_month" => $totalAppointmentsByMonth,
-            'message' => 'Bienvenido al dashboard del doctor psicología',
-            'user_id' => $user->id,
-            'appointments_stats' => $appointmentsStats,
-        ]);
-    }*/
 
     // DASHBOARD OF DOCTOR
     public function dashboard_doctor(Request $request)
@@ -742,5 +565,4 @@ class DashboardKpiController extends Controller
             'user_id' => $user->id,
         ]);
     }
-    // Aquí podrías agregar más estadísticas específicas del paciente si es necesario
 }
