@@ -10,6 +10,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\Response;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 /**
  * Middleware de auditoría.
@@ -82,24 +83,25 @@ class AuditLogMiddleware
 
         try {
             $method = strtoupper($request->method());
-
+            
+            //fin codigo nuevo
             // Event especial solo para auth; para el resto, dejar null y usar 'method' como acción en UI
             $event = null;
 
             // Etiquetar login/logout explícitos por path
-            $path = '/'.ltrim($request->path(), '/');
+            $path = '/' . ltrim($request->path(), '/');
             // Solo auditar prefijo API; si no, salir
-            if (!Str::startsWith(ltrim($path,'/'), 'api/')) {
+            if (!Str::startsWith(ltrim($path, '/'), 'api/')) {
                 return $response;
             }
             $status = (int) $response->getStatusCode();
             // Excluir auditoría de auditoría
-            if (Str::startsWith($path, '/api/analytics/audit') || Str::startsWith(ltrim($path,'/'), 'api/analytics/audit')) {
+            if (Str::startsWith($path, '/api/analytics/audit') || Str::startsWith(ltrim($path, '/'), 'api/analytics/audit')) {
                 return $response;
             }
-            if (Str::contains($path, '/api/auth/login') || Str::contains(ltrim($path,'/'), 'api/auth/login')) {
+            if (Str::contains($path, '/api/auth/login') || Str::contains(ltrim($path, '/'), 'api/auth/login')) {
                 $event = $status >= 200 && $status < 300 ? 'LOGIN' : 'LOGIN_FAILED';
-            } elseif (Str::contains($path, '/api/auth/logout') || Str::contains(ltrim($path,'/'), 'api/auth/logout')) {
+            } elseif (Str::contains($path, '/api/auth/logout') || Str::contains(ltrim($path, '/'), 'api/auth/logout')) {
                 $event = $status >= 200 && $status < 300 ? 'LOGOUT' : 'LOGOUT_FAILED';
             }
 
@@ -119,9 +121,21 @@ class AuditLogMiddleware
                 $user = User::where('email', $request->input('email'))->first();
                 $actorId = $user?->id;
             }
+            //codigo nuevo
+            //$eventFinal = $event ?: $method;
+            // Si es login/logout, siempre auditar
+            // Si es un evento explícito (login / logout), siempre auditar
+            if ($event) {
+             $eventFinal = $event;
+            } else {
+                // Auditar únicamente DELETE
+            if ($method !== 'DELETE') {
+                return $response;
+                }
+            $eventFinal = 'DELETE';
+            }
 
-            $eventFinal = $event ?: $method;
-
+            //fin codigo nuevo
             AuditLog::create([
                 'request_id' => $requestId,
                 'actor_id'   => $actorId,
@@ -133,8 +147,8 @@ class AuditLogMiddleware
                 'path'       => ltrim($request->path(), '/'),
                 'ip'         => $request->ip(),
                 'user_agent' => $request->userAgent(),
-                'status_code'=> $status,
-                'duration_ms'=> $durationMs,
+                'status_code' => $status,
+                'duration_ms' => $durationMs,
                 // Payload permite anexar metadatos que no ameritan columnas propias
                 'payload'    => [
                     'db' => [
@@ -148,7 +162,8 @@ class AuditLogMiddleware
             ]);
         } catch (\Throwable $e) {
             // Nunca romper la request por fallo de auditoría; dejar traza para diagnóstico
-            try { \Log::error('audit_log_failed', ['error' => $e->getMessage()]); } catch (\Throwable $e2) {}
+            try { Log::error('audit_log_failed', ['error' => $e->getMessage()]);} catch (\Throwable $e2) {
+            }
         }
 
         return $response;
