@@ -183,9 +183,30 @@ class AIService
 
         // Validar campos requeridos
         $required = ['summary', 'risk_level', 'main_emotion', 'key_topics'];
+        $defaults = [
+            'summary' => 'No detectado',
+            'risk_level' => 'low',
+            'main_emotion' => 'No detectado',
+            'key_topics' => [],
+            'urgency_indicators' => [],
+            'recommended_approach' => 'Not reported',
+            'emotional_intensity' => null,
+            'symptom_duration' => 'Not reported',
+            'therapy_history' => 'Not reported',
+            'physical_symptoms' => [],
+            'user_expectations' => 'Not reported',
+        ];
+
         foreach ($required as $field) {
             if (! isset($data[$field])) {
                 $data[$field] = $field === 'key_topics' ? [] : 'No detectado';
+            }
+        }
+
+        // Agregar campos faltantes con valores por defecto
+        foreach ($defaults as $field => $default) {
+            if (! isset($data[$field])) {
+                $data[$field] = $default;
             }
         }
 
