@@ -181,29 +181,40 @@ class AIService
             throw new \Exception('No se pudo parsear la respuesta de la IA');
         }
 
-        // Validar campos requeridos
-        $required = ['summary', 'risk_level', 'main_emotion', 'key_topics'];
+        // Validar y sanitizar risk_level para evitar errores SQL
+        $riskMap = [
+            'low' => 'low', 'bajo' => 'low', 'leve' => 'low',
+            'medium' => 'medium', 'medio' => 'medium', 'moderado' => 'medium',
+            'high' => 'high', 'alto' => 'high', 'grave' => 'high', 'severo' => 'high'
+        ];
+        
+        $inputRisk = strtolower($data['risk_level'] ?? 'low');
+        $finalRisk = 'low';
+        
+        // Intentar mapeo directo o búsqueda parcial
+        foreach ($riskMap as $key => $val) {
+            if (str_contains($inputRisk, $key)) {
+                $finalRisk = $val;
+                break;
+            }
+        }
+        $data['risk_level'] = $finalRisk;
+
+        // Definir valores por defecto en Español
         $defaults = [
-            'summary' => 'No detectado',
-            'risk_level' => 'low',
+            'summary' => 'Resumen no disponible.',
             'main_emotion' => 'No detectado',
             'key_topics' => [],
             'urgency_indicators' => [],
-            'recommended_approach' => 'Not reported',
+            'recommended_approach' => 'No reportado',
             'emotional_intensity' => null,
-            'symptom_duration' => 'Not reported',
-            'therapy_history' => 'Not reported',
+            'symptom_duration' => 'No reportado',
+            'therapy_history' => 'No reportado',
             'physical_symptoms' => [],
-            'user_expectations' => 'Not reported',
+            'user_expectations' => 'No reportado',
         ];
 
-        foreach ($required as $field) {
-            if (! isset($data[$field])) {
-                $data[$field] = $field === 'key_topics' ? [] : 'No detectado';
-            }
-        }
-
-        // Agregar campos faltantes con valores por defecto
+        // Aplicar defaults para campos faltantes
         foreach ($defaults as $field => $default) {
             if (! isset($data[$field])) {
                 $data[$field] = $default;
