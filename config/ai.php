@@ -3,24 +3,29 @@
 return [
     'provider' => env('AI_PROVIDER', 'ollama'),
     'model' => env('AI_MODEL', 'llama2'),
-    
+
     'providers' => [
         'ollama' => [
             'url' => env('OLLAMA_URL', 'http://localhost:11434'),
             'timeout' => env('OLLAMA_TIMEOUT', 30),
         ],
-        
+
+        'llamacpp' => [
+            'url' => env('LLAMA_CPP_URL', 'http://localhost:8080'),
+            'timeout' => env('LLAMA_CPP_TIMEOUT', 60),
+        ],
+
         'gemini' => [
             'api_key' => env('GEMINI_API_KEY'),
             'model' => env('GEMINI_MODEL', 'gemini-pro'),
         ],
-        
+
         'openai' => [
             'api_key' => env('OPENAI_API_KEY'),
             'model' => env('OPENAI_MODEL', 'gpt-3.5-turbo'),
         ],
     ],
-    
+
     'emotional_analysis' => [
         'prompt' => <<<'PROMPT'
 Eres un asistente de análisis clínico para un servicio de atención psicológica universitaria.
@@ -77,7 +82,7 @@ IMPORTANT RULES:
 - Return ONLY the JSON, no markdown, no code, no additional explanations
 - If no information for a field, use null for objects/numbers or "Not reported" for strings
 PROMPT,
-        
+
         'max_tokens' => 500,
         'temperature' => 0.3,
     ],

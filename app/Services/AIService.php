@@ -32,6 +32,7 @@ class AIService
 
             $response = match ($this->provider) {
                 'ollama' => $this->callOllama($prompt),
+                'llamacpp' => $this->callLlamaCpp($prompt),
                 'gemini' => $this->callGemini($prompt),
                 'openai' => $this->callOpenAI($prompt),
                 default => throw new \Exception("Proveedor de IA no soportado: {$this->provider}"),
@@ -96,6 +97,27 @@ class AIService
         }
 
         return $response->json('response', '');
+    }
+
+    /**
+     * Llama a llama.cpp server (API local)
+     */
+    protected function callLlamaCpp(string $prompt): string
+    {
+        $response = Http::timeout($this->config['timeout'] ?? 60)
+            ->post("{$this->config['url']}/completion", [
+                'prompt' => $prompt,
+                'model' => config('ai.model'),
+                'temperature' => config('ai.emotional_analysis.temperature', 0.3),
+                'n_predict' => config('ai.emotional_analysis.max_tokens', 500),
+                'stream' => false,
+            ]);
+
+        if (! $response->successful()) {
+            throw new \Exception("Error llama.cpp: {$response->body()}");
+        }
+
+        return $response->json('content', '');
     }
 
     /**
