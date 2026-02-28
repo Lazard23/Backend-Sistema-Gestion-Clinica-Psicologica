@@ -105,11 +105,20 @@ class AIService
     protected function callLlamaCpp(string $prompt): string
     {
         $response = Http::timeout($this->config['timeout'] ?? 60)
-            ->post("{$this->config['url']}/completion", [
-                'prompt' => $prompt,
+            ->post("{$this->config['url']}/v1/chat/completions", [
                 'model' => config('ai.model'),
+                'messages' => [
+                    [
+                        'role' => 'system',
+                        'content' => 'Eres un asistente de análisis clínico para un servicio de atención psicológica universitaria. Analiza la siguiente conversación y retorna SOLO un JSON válido con la estructura especificada. No incluyas texto adicional, markdown, ni código. Solo el JSON puro.',
+                    ],
+                    [
+                        'role' => 'user',
+                        'content' => $prompt,
+                    ],
+                ],
                 'temperature' => config('ai.emotional_analysis.temperature', 0.3),
-                'n_predict' => config('ai.emotional_analysis.max_tokens', 500),
+                'max_tokens' => config('ai.emotional_analysis.max_tokens', 500),
                 'stream' => false,
             ]);
 
@@ -117,7 +126,7 @@ class AIService
             throw new \Exception("Error llama.cpp: {$response->body()}");
         }
 
-        return $response->json('content', '');
+        return $response->json('choices.0.message.content', '');
     }
 
     /**
@@ -207,12 +216,12 @@ class AIService
         $riskMap = [
             'low' => 'low', 'bajo' => 'low', 'leve' => 'low',
             'medium' => 'medium', 'medio' => 'medium', 'moderado' => 'medium',
-            'high' => 'high', 'alto' => 'high', 'grave' => 'high', 'severo' => 'high'
+            'high' => 'high', 'alto' => 'high', 'grave' => 'high', 'severo' => 'high',
         ];
-        
+
         $inputRisk = strtolower($data['risk_level'] ?? 'low');
         $finalRisk = 'low';
-        
+
         // Intentar mapeo directo o búsqueda parcial
         foreach ($riskMap as $key => $val) {
             if (str_contains($inputRisk, $key)) {
