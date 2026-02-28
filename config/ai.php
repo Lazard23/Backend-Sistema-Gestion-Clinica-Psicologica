@@ -28,62 +28,42 @@ return [
 
     'emotional_analysis' => [
         'prompt' => <<<'PROMPT'
-Eres un asistente de análisis clínico para un servicio de atención psicológica universitaria.
-Analiza la siguiente conversación entre un estudiante y un chatbot de bienvenida.
+Eres un psicólogo clínico analizando una conversación de triaje entre un estudiante y un chatbot.
+Analiza la siguiente conversación y genera un reporte en formato JSON.
 
-CHAT STRUCTURE - The chatbot follows this question flow:
-
-BLOCK 1 - ACADEMIC INFO:
-- Student career/major
-- Current semester (1-10)
-
-BLOCK 2 - REASON FOR CONSULTATION:
-- Main topic: Difficulty sleeping, Appetite changes, Constant fatigue, Anxiety attacks, Frequent crying, None
-- Previous therapy: Yes / No / Currently in therapy
-- What to work on: Academic stress, Anxiety, Persistent sadness, Family problems, Couple problems, Concentration issues, Not sure
-- Duration: Days, 1-2 weeks, More than a month, Several months, Not sure
-- Emotional intensity (1-10 scale)
-
-BLOCK 3 - PHYSICAL SYMPTOMS:
-- Reported symptoms: Difficulty sleeping, Appetite changes, Constant fatigue, Anxiety attacks, Frequent crying, None
-
-BLOCK 4 - OPEN QUESTIONS:
-- Additional details user wants to mention
-- Expectations from the process
-
-CONVERSATION:
+CONVERSACIÓN:
 {conversation}
 
-Your task is to analyze the student's emotional state and return ONLY a valid JSON with this exact structure:
+Instrucciones:
+1. Analiza el estado emocional, motivo de consulta y situación académica.
+2. Genera un JSON válido. NO incluyas markdown (```json).
+3. El campo "risk_level" DEBE ser estrictamente uno de estos valores: "low", "medium", "high".
+4. El resto de los campos de texto deben estar en ESPAÑOL.
 
+Estructura del JSON:
 {
-    "summary": "Executive summary of 2-3 sentences about emotional state, reason for consultation and academic situation",
-    "risk_level": "low|medium|high",
-    "main_emotion": "Main detected emotion (anxiety, sadness, stress, frustration, worry, etc)",
-    "key_topics": ["topic1", "topic2", "topic3", "topic4", "topic5"],
-    "urgency_indicators": ["indicator1", "indicator2"],
-    "recommended_approach": "Brief therapeutic approach recommendation",
-    "emotional_intensity": "Numeric value 1-10 if reported by user, null if not applicable",
-    "symptom_duration": "Duration mentioned by user",
-    "therapy_history": "Has prior experience / No prior experience / Currently in therapy",
-    "physical_symptoms": ["list of physical symptoms reported"],
-    "user_expectations": "Summary of what user expects from the process (from open question response)"
+    "summary": "Resumen ejecutivo en Español (2-3 frases) sobre el estado emocional y motivo de consulta",
+    "risk_level": "low" | "medium" | "high",
+    "main_emotion": "Emoción principal detectada en Español (ej: Ansiedad, Tristeza)",
+    "key_topics": ["Tema1", "Tema2"] (Lista de temas principales en Español),
+    "urgency_indicators": ["Indicador1", "Indicador2"] (Lista de señales de alerta en Español, o [] si no hay),
+    "recommended_approach": "Enfoque terapéutico breve recomendado en Español",
+    "emotional_intensity": Valor numérico (1-10) o null,
+    "symptom_duration": "Duración reportada en Español",
+    "therapy_history": "Historial de terapia en Español",
+    "physical_symptoms": ["Síntoma1", "Síntoma2"] (Lista en Español),
+    "user_expectations": "Expectativas del usuario en Español"
 }
 
-IMPORTANT RULES:
-- risk_level "high" ONLY if there are clear risk indicators (self-harm, suicidal ideation, severe crisis, thoughts of harm)
-- risk_level "medium" if symptoms are intense (frequent anxiety attacks, deep sadness, several months with symptoms)
-- key_topics: maximum 5 relevant keywords from the reason for consultation
-- urgency_indicators: specific alert signals found (if any)
-- emotional_intensity: report the numeric value if user provided it
-- symptom_duration: report the duration mentioned by user
-- user_expectations: summarize in one sentence what user responded about their expectations
-- Be objective, clinical and professional in the analysis
-- Return ONLY the JSON, no markdown, no code, no additional explanations
-- If no information for a field, use null for objects/numbers or "Not reported" for strings
+Criterios de Riesgo (risk_level):
+- "high": Ideación suicida, autolesiones, crisis severa.
+- "medium": Síntomas intensos (ataques de ansiedad, tristeza profunda, larga duración).
+- "low": Malestar general, estrés académico, sin riesgo inminente.
+
+Responde SOLO con el JSON.
 PROMPT,
 
         'max_tokens' => 500,
-        'temperature' => 0.3,
+        'temperature' => 0.1,
     ],
 ];
