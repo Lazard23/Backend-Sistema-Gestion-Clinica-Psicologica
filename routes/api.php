@@ -66,10 +66,12 @@ Route::group([
     Route::resource("doctors", DoctorsController::class);
     //
     Route::get("doctors/rooms/view", [DoctorsController::class, "viewRooms"]);
+    Route::get("doctors/rooms/view-all", [DoctorsController::class, "viewAllRooms"]);
     Route::post("doctors/rooms/store", [DoctorsController::class, "storeRoom"]);
+    Route::post("doctors/rooms/{id}/activate", [DoctorsController::class, "activateRoom"]);
+    Route::post("doctors/rooms/{id}/deactivate", [DoctorsController::class, "deactivateRoom"]);
     Route::put("doctors/rooms/{id}", [DoctorsController::class, "updateRoom"]);
     Route::get('doctors/rooms/{id}', [DoctorsController::class, 'viewRoomById']);
-    Route::delete('doctors/rooms/{id}', [DoctorsController::class, 'deleteRoom']);
 
     //
     Route::get("patients/profile/{id}", [PatientController::class, "profile"]);

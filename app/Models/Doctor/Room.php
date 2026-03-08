@@ -20,7 +20,12 @@ class Room extends Model
     protected $fillable = [
         'name',
         'link',
-        'user_id'
+        'user_id',
+        'is_active'
+    ];
+
+    protected $casts = [
+        'is_active' => 'boolean',
     ];
 
     public function setCreatedAtAttribute($value)

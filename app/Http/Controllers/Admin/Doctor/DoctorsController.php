@@ -444,8 +444,21 @@ class DoctorsController extends Controller
     {
         $this->authorize('list_rooms', Doctor::class);
 
-        // Carga la relación con user
-        $rooms = Room::with('user:id,id,name,surname,email')->get();
+        $rooms = Room::with('user:id,id,name,surname,email')
+            ->where('is_active', true)
+            ->get();
+
+        return response()->json([
+            "rooms" => $rooms,
+        ]);
+    }
+
+    public function viewAllRooms()
+    {
+        $this->authorize('list_rooms', Doctor::class);
+
+        $rooms = Room::with('user:id,id,name,surname,email')
+            ->get();
 
         return response()->json([
             "rooms" => $rooms,
@@ -474,19 +487,38 @@ class DoctorsController extends Controller
     {
         $this->authorize('add_rooms', Doctor::class);
 
-        // Validación de datos
         $validated = $request->validate([
             'name' => 'required|string|max:255',
             'link' => 'nullable|url',
-            'user_id' => 'required|exists:users,id', // Asegura que el usuario exista
+            'user_id' => 'required|exists:users,id',
         ]);
 
-        // Inserción usando mass assignment
-        $room = Room::create($validated);
+        try {
+            $existingRoom = Room::where('user_id', $request->user_id)
+                ->where('is_active', true)
+                ->first();
 
-        return response()->json([
-            "message" => 200,
-        ]);
+            if ($existingRoom) {
+                return response()->json([
+                    "message" => 403,
+                    "message_text" => "El psicólogo ya tiene una sala asignada"
+                ], 403);
+            }
+
+            $room = Room::create($validated);
+
+            return response()->json([
+                "message" => 200,
+            ]);
+        } catch (\Illuminate\Database\QueryException $e) {
+            if ($e->getCode() == 23000) {
+                return response()->json([
+                    "message" => 403,
+                    "message_text" => "El psicólogo ya tiene una sala asignada"
+                ], 403);
+            }
+            throw $e;
+        }
     }
 
     public function updateRoom(Request $request, string $id)
@@ -511,7 +543,7 @@ class DoctorsController extends Controller
         ]);
     }
 
-    public function deleteRoom(string $id)
+    public function deactivateRoom(string $id)
     {
         $this->authorize('delete_room', Doctor::class);
 
@@ -524,7 +556,41 @@ class DoctorsController extends Controller
             ], 404);
         }
 
-        $room->delete();
+        $room->is_active = false;
+        $room->save();
+
+        return response()->json([
+            "message" => 200
+        ]);
+    }
+
+    public function activateRoom(string $id)
+    {
+        $this->authorize('delete_room', Doctor::class);
+
+        $room = Room::find($id);
+
+        if (!$room) {
+            return response()->json([
+                "message" => 404,
+                "message_text" => "Sala no encontrada"
+            ], 404);
+        }
+
+        $existingActiveRoom = Room::where('user_id', $room->user_id)
+            ->where('is_active', true)
+            ->where('id', '!=', $id)
+            ->first();
+
+        if ($existingActiveRoom) {
+            return response()->json([
+                "message" => 403,
+                "message_text" => "El psicólogo ya tiene otra sala activa"
+            ], 403);
+        }
+
+        $room->is_active = true;
+        $room->save();
 
         return response()->json([
             "message" => 200
